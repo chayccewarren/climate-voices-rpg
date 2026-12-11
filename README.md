@@ -9,6 +9,7 @@ Open `index.html` directly in a modern browser, including on a Chromebook. The g
 ## Play
 
 - The start menu opens the story cutscene, which explains the premise and objective. Continue through it to reach the world map.
+- The game uses one full-screen view, with the map, HUD, objectives, dialogue, controls, and menus arranged inside the playfield.
 - The world map shows all 15 regions at approximate geographic locations. Click a numbered pin to enter its level, or choose a region in the side panel. Every registry region has its own tasks, environment, and hazard sequence.
 - Every level starts with a 30-second timer; emissions choices can still shorten later countdowns.
 - Press **Escape** or click **Pause** during a level to pause the timer. The pause menu can resume, open the world map, or return to the start menu.
