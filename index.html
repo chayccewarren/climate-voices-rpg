@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hear Our Voices: A Climate RPG</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">A climate story about the choices we make together</p>
+        <h1>Hear Our Voices</h1>
+      </div>
+      <div class="header-actions">
+        <button id="world-map-button" class="quiet-button" type="button">World map</button>
+        <button id="pause-button" class="quiet-button" type="button">Pause</button>
+        <button id="restart" class="quiet-button" type="button">New run</button>
+      </div>
+    </header>
+
+    <section class="layout" aria-label="Game">
+      <div class="game-column">
+        <div class="canvas-wrap">
+          <canvas id="game" width="800" height="480" aria-label="Climate RPG game map"></canvas>
+          <div id="overlay" class="overlay hidden" aria-live="polite"></div>
+          <div id="map-toolbar" class="map-toolbar hidden">
+            <span>Click a numbered marker or choose a region at right.</span>
+            <button id="map-back" class="quiet-button" type="button">Back</button>
+          </div>
+        </div>
+        <div class="controls-hint">
+          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> move</span>
+          <span><kbd>E</kbd> interact</span>
+          <span><kbd>Enter</kbd> advance dialogue</span>
+          <span><kbd>1–4</kbd> choose action</span>
+        </div>
+        <section class="dialogue" aria-live="polite">
+          <div class="dialogue-heading">
+            <strong id="speaker">Mother Nature</strong>
+            <span id="dialogue-progress"></span>
+          </div>
+          <p id="dialogue-text"></p>
+        </section>
+        <nav class="command-menu" aria-label="Actions">
+          <button data-command="ACT" type="button">ACT</button>
+          <button data-command="BUILD" type="button">BUILD</button>
+          <button data-command="TALK" type="button">TALK</button>
+          <button data-command="SHORTCUT" class="shortcut" type="button">SHORTCUT</button>
+        </nav>
+      </div>
+
+      <aside class="sidebar">
+        <section id="world-map-info" class="card world-map-info hidden">
+          <p class="eyebrow">Campaign map</p>
+          <h2>Choose a region</h2>
+          <p class="map-instructions">Numbers show where each story takes place. Select a marker or a region below.</p>
+          <label for="map-level-select">Region</label>
+          <select id="map-level-select"></select>
+          <h3 id="map-level-title"></h3>
+          <p id="map-level-crisis" class="impact"></p>
+          <p id="map-level-status" class="map-status"></p>
+          <button id="map-play" class="primary-button" type="button">Play selected region</button>
+        </section>
+        <section class="card level-card">
+          <p class="eyebrow">Playable prototypes</p>
+          <label for="level-select">Choose a region</label>
+          <select id="level-select">
+            <option value="1">01 · Philippines — Typhoon Alley</option>
+            <option value="15">15 · North America — Fire, Ice &amp; Rising Seas</option>
+          </select>
+          <div id="finale-setup" class="finale-setup hidden">
+            <label for="prior-wins">Earlier campaign wins (finale preview)</label>
+            <select id="prior-wins">
+              <option value="0">0 — troubled campaign</option>
+              <option value="1">1 region stabilized</option>
+              <option value="2">2 regions stabilized</option>
+              <option value="3">3 regions stabilized</option>
+              <option value="4">4 regions stabilized</option>
+              <option value="5">5 regions stabilized</option>
+              <option value="6">6 regions stabilized</option>
+              <option value="7">7 regions stabilized</option>
+              <option value="8">8 regions stabilized</option>
+              <option value="9">9 regions stabilized</option>
+              <option value="10">10 regions stabilized</option>
+              <option value="11">11 regions stabilized</option>
+              <option value="12">12 regions stabilized</option>
+              <option value="13">13 regions stabilized</option>
+              <option value="14">14 regions stabilized</option>
+            </select>
+          </div>
+          <h2 id="level-title">Level 1 · Philippines</h2>
+          <p id="level-description"></p>
+          <p id="level-impact" class="impact"></p>
+          <p id="hazard" class="hazard"></p>
+          <div class="timer-line">
+            <span>Time before disaster</span>
+            <strong id="timer">90</strong>
+          </div>
+          <div class="meter"><span id="timer-meter"></span></div>
+        </section>
+
+        <section class="card state-card">
+          <h2>World state</h2>
+          <div class="stat">
+            <div class="stat-label"><span>Stewardship</span><strong id="karma-value">0</strong></div>
+            <div class="meter karma-meter"><span id="karma-meter"></span></div>
+          </div>
+          <div class="stat">
+            <div class="stat-label"><span>Carbon emissions</span><strong id="carbon-value">75 / 100</strong></div>
+            <div class="meter carbon-meter"><span id="carbon-meter"></span></div>
+          </div>
+          <div class="stat-label prevented-line"><span>Regions stabilized</span><strong id="prevented-value">0 / 15</strong></div>
+          <p id="world-effects" class="world-effects"></p>
+        </section>
+
+        <section class="card objective-card">
+          <h2>Regional objectives</h2>
+          <ol id="objectives"></ol>
+          <p id="nearby-hint" class="nearby-hint">Move near a marked place and press E.</p>
+        </section>
+      </aside>
+    </section>
+    <footer>Made for <em>Hear Our Voices</em> · Choices change the map, the timer, and the world Grandma Nature visits.</footer>
+  </main>
+  <script src="gameState.js"></script>
+  <script src="levelRegistry.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
