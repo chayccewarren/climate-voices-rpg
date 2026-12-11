@@ -97,6 +97,24 @@
     ]
   };
 
+  const obstaclePlans = {
+    1: [{ x: 9, y: 6, type: "debris" }, { x: 15, y: 7, type: "debris" }, { x: 8, y: 12, type: "debris" }],
+    2: [{ x: 8, y: 4, type: "ice" }, { x: 16, y: 7, type: "ice" }, { x: 7, y: 11, type: "ice" }],
+    3: [{ x: 8, y: 7, type: "boulder" }, { x: 16, y: 7, type: "boulder" }, { x: 12, y: 12, type: "boulder" }],
+    4: [{ x: 9, y: 7, type: "fire" }, { x: 17, y: 9, type: "fire" }, { x: 7, y: 12, type: "fire" }],
+    5: [{ x: 8, y: 5, type: "flood" }, { x: 16, y: 6, type: "flood" }, { x: 12, y: 12, type: "flood" }],
+    6: [{ x: 8, y: 9, type: "scrub" }, { x: 16, y: 5, type: "scrub" }, { x: 6, y: 12, type: "scrub" }],
+    7: [{ x: 8, y: 6, type: "dune" }, { x: 16, y: 8, type: "dune" }, { x: 6, y: 12, type: "dune" }],
+    8: [{ x: 8, y: 7, type: "reed" }, { x: 16, y: 7, type: "reed" }, { x: 12, y: 12, type: "reed" }],
+    9: [{ x: 8, y: 5, type: "rock" }, { x: 16, y: 6, type: "rock" }, { x: 12, y: 11, type: "rock" }],
+    10: [{ x: 9, y: 7, type: "salt" }, { x: 16, y: 10, type: "salt" }, { x: 6, y: 12, type: "salt" }],
+    11: [{ x: 8, y: 8, type: "crop" }, { x: 16, y: 8, type: "crop" }, { x: 6, y: 11, type: "crop" }],
+    12: [{ x: 8, y: 5, type: "log" }, { x: 16, y: 5, type: "log" }, { x: 6, y: 10, type: "log" }],
+    13: [{ x: 8, y: 4, type: "wire" }, { x: 16, y: 9, type: "wire" }, { x: 6, y: 10, type: "wire" }],
+    14: [{ x: 9, y: 5, type: "reef" }, { x: 15, y: 7, type: "reef" }, { x: 4, y: 11, type: "reef" }],
+    15: [{ x: 8, y: 5, type: "rubble" }, { x: 13, y: 7, type: "rubble" }, { x: 18, y: 8, type: "rubble" }]
+  };
+
   const hazardTypes = {
     1: "wind", 2: "icefall", 3: "heat", 4: "fire", 5: "flood",
     6: "dust", 7: "sandstorm", 8: "whiplash", 9: "conflict", 10: "saltwater",
@@ -105,6 +123,7 @@
 
   for (const level of levels) {
     level.missions = missionPlans[level.id];
+    level.obstacles = obstaclePlans[level.id];
     level.hazardType = hazardTypes[level.id];
   }
 

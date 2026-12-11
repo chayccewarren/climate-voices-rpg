@@ -42,6 +42,14 @@
     });
   }
 
+  function blockedByObstacle(x, y) {
+    return level.obstacles.some((obstacle) => {
+      const centerX = obstacle.x * tile + tile / 2;
+      const centerY = obstacle.y * tile + tile / 2;
+      return Math.abs(x - centerX) < 24 && Math.abs(y - centerY) < 24;
+    });
+  }
+
   let level;
   let stations = [];
   let player = { x: 400, y: 350, speed: 150 };
@@ -616,8 +624,10 @@
       if ((level.hazardType === "heat" && heat > 75) || (level.hazardType === "whiplash" && elapsed < level.timer / 2 && heat > 75)) speed *= .72;
       if (level.hazardType === "conflict" && !stations.some((station) => station.effect === "treaty" && station.done)
         && Math.hypot(player.x - 400, player.y - 224) < 70) speed *= .5;
-      player.x += dx / magnitude * speed * delta;
-      player.y += dy / magnitude * speed * delta;
+      const moveX = dx / magnitude * speed * delta;
+      const moveY = dy / magnitude * speed * delta;
+      if (!blockedByObstacle(player.x + moveX, player.y)) player.x += moveX;
+      if (!blockedByObstacle(player.x, player.y + moveY)) player.y += moveY;
       if (level.hazardType === "erosion") {
         erosionSteps = Math.min(5, Math.floor(elapsed / 15));
       }
@@ -907,6 +917,55 @@
     ctx.restore();
   }
 
+  const obstacleLooks = {
+    debris: ["#72665b", "#c5a989", "WOOD"],
+    ice: ["#91c9d6", "#efffff", "ICE"],
+    boulder: ["#806f57", "#d0b985", "ROCK"],
+    fire: ["#b7442e", "#ffcb59", "FIRE"],
+    flood: ["#347f99", "#a9e3e8", "LOG"],
+    scrub: ["#777044", "#b2a25f", "THORN"],
+    dune: ["#b99158", "#f0d48b", "SAND"],
+    reed: ["#667d4b", "#d1c16d", "REED"],
+    rock: ["#777064", "#c8bd9f", "ROCK"],
+    salt: ["#d0cdb7", "#fff4d4", "SALT"],
+    crop: ["#8a784a", "#d7bc68", "CROP"],
+    log: ["#644d39", "#b08756", "LOG"],
+    wire: ["#4c5450", "#d49a59", "WIRE"],
+    reef: ["#786b57", "#cfb891", "REEF"],
+    rubble: ["#726d66", "#c7b5a2", "RUBBLE"]
+  };
+
+  function drawObstacles() {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const obstacle of level.obstacles) {
+      const x = obstacle.x * tile;
+      const y = obstacle.y * tile;
+      const [fill, highlight, label] = obstacleLooks[obstacle.type];
+      ctx.fillStyle = "#1019128c";
+      ctx.fillRect(x + 3, y + 23, 26, 6);
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 22);
+      ctx.lineTo(x + 7, y + 10);
+      ctx.lineTo(x + 14, y + 4);
+      ctx.lineTo(x + 24, y + 7);
+      ctx.lineTo(x + 29, y + 19);
+      ctx.lineTo(x + 24, y + 25);
+      ctx.lineTo(x + 8, y + 25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = highlight;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = highlight;
+      ctx.font = "bold 6px ui-monospace, monospace";
+      ctx.fillText(label, x + tile / 2, y + 17);
+    }
+    ctx.restore();
+  }
+
   function draw() {
     if (!level) return;
     const progress = 1 - Math.max(0, secondsLeft) / level.timer;
@@ -920,6 +979,7 @@
     if (level.id === 15) drawClimateEffects(progress);
     if (level.id === 1) drawStorm(progress);
     drawRegionalHazards(progress);
+    drawObstacles();
     drawWorldLabels();
     for (const station of stations) drawStation(station);
     drawPlayer();

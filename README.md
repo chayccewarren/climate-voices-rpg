@@ -14,6 +14,7 @@ Open `index.html` directly in a modern browser, including on a Chromebook. The g
 - Press **Escape** or click **Pause** during a level to pause the timer. The pause menu can resume, open the world map, or return to the start menu.
 - Use **World map** in the header to inspect the map while keeping the current level paused; choose **Back** to return.
 - Move with **WASD** or the arrow keys.
+- Avoid the clearly marked, collision-blocking obstacles in each region; their types match local hazards and terrain.
 - Walk near a marked location and press **E** to hear from a local community member.
 - Choose **ACT**, **BUILD**, or **TALK** to coordinate the matching response. The objective panel shows which action is needed at each location.
 - Choose **SHORTCUT** for a fast, high-emissions choice that protects only temporarily and changes future conditions.
