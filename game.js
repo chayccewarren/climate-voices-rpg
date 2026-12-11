@@ -511,7 +511,7 @@
       meter.style.width = `${food}%`;
       meter.style.background = food < 30 ? "#ff8875" : "#f1a365";
     } else if (type === "whiplash") {
-      const floodPhase = elapsed >= 45;
+      const floodPhase = elapsed >= level.timer / 2;
       label.textContent = "Weather cycle";
       value.textContent = floodPhase ? "Flood" : "Heat";
       meter.style.width = `${Math.min(100, elapsed / 90 * 100)}%`;
@@ -613,7 +613,7 @@
       }
       const magnitude = Math.hypot(dx, dy) || 1;
       let speed = player.speed;
-      if ((level.hazardType === "heat" && heat > 75) || (level.hazardType === "whiplash" && elapsed < 45 && heat > 75)) speed *= .72;
+      if ((level.hazardType === "heat" && heat > 75) || (level.hazardType === "whiplash" && elapsed < level.timer / 2 && heat > 75)) speed *= .72;
       if (level.hazardType === "conflict" && !stations.some((station) => station.effect === "treaty" && station.done)
         && Math.hypot(player.x - 400, player.y - 224) < 70) speed *= .5;
       player.x += dx / magnitude * speed * delta;
@@ -649,7 +649,7 @@
     const type = level.hazardType;
     hazardHitCooldown = Math.max(0, hazardHitCooldown - delta);
 
-    if (type === "heat" || (type === "whiplash" && elapsed < 45)) {
+    if (type === "heat" || (type === "whiplash" && elapsed < level.timer / 2)) {
       const shaded = player.x > 260 && player.x < 540 && player.y < 255;
       heat = Math.max(0, Math.min(100, heat + delta * (shaded ? -18 : 7)));
       if (heat >= 100) {
@@ -687,7 +687,7 @@
       if (type === "hurricane" || type === "compound" || type === "wind") spawnImpactWarning();
     }
 
-    if (type === "flood" || (type === "whiplash" && elapsed >= 45)) {
+    if (type === "flood" || (type === "whiplash" && elapsed >= level.timer / 2)) {
       if (hazardClock >= nextHazardAt) {
         if (player.y > 170 && player.y < 420) player.x = Math.max(12, Math.min(canvas.width - 12, player.x + windDirection * 28));
         windDirection *= -1;
@@ -702,7 +702,7 @@
       }
     }
 
-    if (type === "whiplash" && elapsed >= 45 && !phaseAnnounced) {
+    if (type === "whiplash" && elapsed >= level.timer / 2 && !phaseAnnounced) {
       phaseAnnounced = true;
       document.getElementById("hazard-status").textContent = "Weather flip: flash-flood currents are sweeping the basin.";
     }
@@ -738,7 +738,7 @@
       document.getElementById("hazard-status").textContent = "Sand gusts push across the valley. Hold your route.";
     } else if (type === "flood") {
       document.getElementById("hazard-status").textContent = "Flood currents periodically sweep across the road.";
-    } else if (type === "whiplash" && elapsed < 45) {
+    } else if (type === "whiplash" && elapsed < level.timer / 2) {
       document.getElementById("hazard-status").textContent = "Heat drains stamina first; the basin floods after the weather flips.";
     } else if (type === "saltwater") {
       document.getElementById("hazard-status").textContent = "The saltwater edge is advancing from the coast.";
@@ -785,7 +785,7 @@
     const type = level.hazardType;
     ctx.save();
 
-    if (type === "heat" || (type === "whiplash" && elapsed < 45)) {
+    if (type === "heat" || (type === "whiplash" && elapsed < level.timer / 2)) {
       ctx.fillStyle = `rgba(247,174,88,${.025 + heat / 800})`;
       ctx.fillRect(0, 32, canvas.width, canvas.height - 32);
       ctx.fillStyle = "#fff1bd55";
@@ -800,7 +800,7 @@
       ctx.fillText("COOLING SHADE", 400, 136);
     }
 
-    if (type === "flood" || (type === "whiplash" && elapsed >= 45)) {
+    if (type === "flood" || (type === "whiplash" && elapsed >= level.timer / 2)) {
       const currentY = type === "whiplash" ? 210 + Math.sin(elapsed * 1.8) * 55 : 300 + Math.sin(elapsed * 1.4) * 22;
       ctx.fillStyle = "rgba(60,163,190,.34)";
       ctx.fillRect(0, currentY, canvas.width, 48);
