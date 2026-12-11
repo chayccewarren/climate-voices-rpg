@@ -68,65 +68,76 @@
           <p id="map-level-status" class="map-status"></p>
           <button id="map-play" class="primary-button" type="button">Play selected region</button>
         </section>
-        <section class="card level-card">
-          <p class="eyebrow">Campaign mission</p>
-          <label for="level-select">Choose a region</label>
-          <select id="level-select"></select>
-          <div id="finale-setup" class="finale-setup hidden">
-            <label for="prior-wins">Earlier campaign wins (finale preview)</label>
-            <select id="prior-wins">
-              <option value="0">0 — troubled campaign</option>
-              <option value="1">1 region stabilized</option>
-              <option value="2">2 regions stabilized</option>
-              <option value="3">3 regions stabilized</option>
-              <option value="4">4 regions stabilized</option>
-              <option value="5">5 regions stabilized</option>
-              <option value="6">6 regions stabilized</option>
-              <option value="7">7 regions stabilized</option>
-              <option value="8">8 regions stabilized</option>
-              <option value="9">9 regions stabilized</option>
-              <option value="10">10 regions stabilized</option>
-              <option value="11">11 regions stabilized</option>
-              <option value="12">12 regions stabilized</option>
-              <option value="13">13 regions stabilized</option>
-              <option value="14">14 regions stabilized</option>
-            </select>
-          </div>
-          <h2 id="level-title">Level 1 · Philippines</h2>
-          <p id="level-description"></p>
-          <p id="level-impact" class="impact"></p>
-          <p id="hazard" class="hazard"></p>
-          <div class="timer-line">
-            <span>Time before disaster</span>
-            <strong id="timer">90</strong>
-          </div>
-          <div class="meter"><span id="timer-meter"></span></div>
-          <div id="hazard-meter-card" class="hazard-meter hidden">
-            <div class="stat-label"><span id="hazard-meter-label"></span><strong id="hazard-meter-value"></strong></div>
-            <div class="meter"><span id="hazard-meter"></span></div>
-          </div>
-          <p id="hazard-status" class="hazard-status"></p>
-        </section>
-
-        <section class="card state-card">
-          <h2>World state</h2>
-          <div class="stat">
-            <div class="stat-label"><span>Stewardship</span><strong id="karma-value">0</strong></div>
-            <div class="meter karma-meter"><span id="karma-meter"></span></div>
-          </div>
-          <div class="stat">
-            <div class="stat-label"><span>Carbon emissions</span><strong id="carbon-value">75 / 100</strong></div>
-            <div class="meter carbon-meter"><span id="carbon-meter"></span></div>
-          </div>
-          <div class="stat-label prevented-line"><span>Regions stabilized</span><strong id="prevented-value">0 / 15</strong></div>
-          <p id="world-effects" class="world-effects"></p>
-        </section>
-
-        <section class="card objective-card">
-          <h2>Regional objectives</h2>
-          <ol id="objectives"></ol>
-          <p id="nearby-hint" class="nearby-hint">Move near a marked place and press E.</p>
-        </section>
+        <nav class="sidebar-tabs" role="tablist" aria-label="Game information">
+          <button id="mission-tab" class="sidebar-tab active" type="button" role="tab" aria-selected="true" aria-controls="mission-panel" tabindex="0">Mission</button>
+          <button id="world-tab" class="sidebar-tab" type="button" role="tab" aria-selected="false" aria-controls="world-panel" tabindex="-1">World</button>
+          <button id="objectives-tab" class="sidebar-tab" type="button" role="tab" aria-selected="false" aria-controls="objectives-panel" tabindex="-1">Objectives</button>
+        </nav>
+        <div class="sidebar-panels">
+          <section id="mission-panel" class="sidebar-panel active" role="tabpanel" aria-labelledby="mission-tab">
+            <section class="card level-card">
+              <p class="eyebrow">Campaign mission</p>
+              <label for="level-select">Choose a region</label>
+              <select id="level-select"></select>
+              <div id="finale-setup" class="finale-setup hidden">
+                <label for="prior-wins">Earlier campaign wins (finale preview)</label>
+                <select id="prior-wins">
+                  <option value="0">0 — troubled campaign</option>
+                  <option value="1">1 region stabilized</option>
+                  <option value="2">2 regions stabilized</option>
+                  <option value="3">3 regions stabilized</option>
+                  <option value="4">4 regions stabilized</option>
+                  <option value="5">5 regions stabilized</option>
+                  <option value="6">6 regions stabilized</option>
+                  <option value="7">7 regions stabilized</option>
+                  <option value="8">8 regions stabilized</option>
+                  <option value="9">9 regions stabilized</option>
+                  <option value="10">10 regions stabilized</option>
+                  <option value="11">11 regions stabilized</option>
+                  <option value="12">12 regions stabilized</option>
+                  <option value="13">13 regions stabilized</option>
+                  <option value="14">14 regions stabilized</option>
+                </select>
+              </div>
+              <h2 id="level-title">Level 1 · Philippines</h2>
+              <p id="level-description"></p>
+              <p id="level-impact" class="impact"></p>
+              <p id="hazard" class="hazard"></p>
+              <div class="timer-line">
+                <span>Time before disaster</span>
+                <strong id="timer">30s</strong>
+              </div>
+              <div class="meter"><span id="timer-meter"></span></div>
+              <div id="hazard-meter-card" class="hazard-meter hidden">
+                <div class="stat-label"><span id="hazard-meter-label"></span><strong id="hazard-meter-value"></strong></div>
+                <div class="meter"><span id="hazard-meter"></span></div>
+              </div>
+              <p id="hazard-status" class="hazard-status"></p>
+            </section>
+          </section>
+          <section id="world-panel" class="sidebar-panel" role="tabpanel" aria-labelledby="world-tab" hidden>
+            <section class="card state-card">
+              <h2>World state</h2>
+              <div class="stat">
+                <div class="stat-label"><span>Stewardship</span><strong id="karma-value">0</strong></div>
+                <div class="meter karma-meter"><span id="karma-meter"></span></div>
+              </div>
+              <div class="stat">
+                <div class="stat-label"><span>Carbon emissions</span><strong id="carbon-value">75 / 100</strong></div>
+                <div class="meter carbon-meter"><span id="carbon-meter"></span></div>
+              </div>
+              <div class="stat-label prevented-line"><span>Regions stabilized</span><strong id="prevented-value">0 / 15</strong></div>
+              <p id="world-effects" class="world-effects"></p>
+            </section>
+          </section>
+          <section id="objectives-panel" class="sidebar-panel" role="tabpanel" aria-labelledby="objectives-tab" hidden>
+            <section class="card objective-card">
+              <h2>Regional objectives</h2>
+              <ol id="objectives"></ol>
+              <p id="nearby-hint" class="nearby-hint">Move near a marked place and press E.</p>
+            </section>
+          </section>
+        </div>
       </aside>
     </section>
     <footer>Made for <em>Hear Our Voices</em> · Choices change the map, the timer, and the world Grandma Nature visits.</footer>

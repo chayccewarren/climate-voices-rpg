@@ -46,8 +46,15 @@
     return level.obstacles.some((obstacle) => {
       const centerX = obstacle.x * tile + tile / 2;
       const centerY = obstacle.y * tile + tile / 2;
-      return Math.abs(x - centerX) < 24 && Math.abs(y - centerY) < 24;
+      const nearestX = Math.max(centerX - 13, Math.min(centerX + 13, x));
+      const nearestY = Math.max(centerY - 11, Math.min(centerY + 11, y));
+      return Math.hypot(x - nearestX, y - nearestY) < 9;
     });
+  }
+
+  function movePlayerBy(dx, dy) {
+    if (!blockedByObstacle(player.x + dx, player.y)) player.x += dx;
+    if (!blockedByObstacle(player.x, player.y + dy)) player.y += dy;
   }
 
   let level;
@@ -322,10 +329,8 @@
       gameState.displacedCommunities = true;
       gameState.regionalSmoke = true;
       gameState.extremeWeather = true;
-      const actions = [{ label: "Retry region", primary: true, action: () => loadLevel(level.id, false) }];
       const next = byId(level.id + 1);
-      actions.push({ label: `Continue to Level ${next.id}`, action: () => loadLevel(next.id, false) });
-      showPanel("The disaster struck", "The region was not stabilized in time. Displaced families, smoke, and harsher weather will follow the campaign.", actions);
+      showOverlay("The disaster struck", "The region was not stabilized in time. Displaced families, smoke, and harsher weather will follow the campaign.", `Continue to Level ${next.id}`, () => loadLevel(next.id, false));
       setDialogue(lines("Mother Nature", "We ran out of time. The disaster has struck, and the people displaced here will need support in the next region."));
     }
   }
@@ -564,6 +569,34 @@
   }
 
   const keys = new Set();
+  const sidebarTablist = document.querySelector(".sidebar-tabs");
+  const sidebarTabs = [...sidebarTablist.querySelectorAll('[role="tab"]')];
+
+  function activateSidebarTab(tab, moveFocus = false) {
+    for (const button of sidebarTabs) {
+      const selected = button === tab;
+      button.setAttribute("aria-selected", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      button.classList.toggle("active", selected);
+      const panel = document.getElementById(button.getAttribute("aria-controls"));
+      panel.hidden = !selected;
+      panel.classList.toggle("active", selected);
+    }
+    if (moveFocus) tab.focus();
+  }
+
+  sidebarTabs.forEach((tab) => tab.addEventListener("click", () => activateSidebarTab(tab)));
+  sidebarTablist.addEventListener("keydown", (event) => {
+    const currentIndex = sidebarTabs.indexOf(document.activeElement);
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      event.stopPropagation();
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      const nextIndex = (Math.max(0, currentIndex) + direction + sidebarTabs.length) % sidebarTabs.length;
+      activateSidebarTab(sidebarTabs[nextIndex], true);
+    }
+  });
+
   window.addEventListener("keydown", (event) => {
     keyDown(event);
     if (mode === "playing") keys.add(event.key.toLowerCase());
@@ -626,8 +659,7 @@
         && Math.hypot(player.x - 400, player.y - 224) < 70) speed *= .5;
       const moveX = dx / magnitude * speed * delta;
       const moveY = dy / magnitude * speed * delta;
-      if (!blockedByObstacle(player.x + moveX, player.y)) player.x += moveX;
-      if (!blockedByObstacle(player.x, player.y + moveY)) player.y += moveY;
+      movePlayerBy(moveX, moveY);
       if (level.hazardType === "erosion") {
         erosionSteps = Math.min(5, Math.floor(elapsed / 15));
       }
@@ -692,14 +724,14 @@
       lastWind = hazardClock;
       windDirection *= -1;
       const strength = type === "hurricane" ? 34 : type === "compound" ? 22 : type === "sandstorm" ? 20 : 16;
-      player.x = Math.max(12, Math.min(canvas.width - 12, player.x + windDirection * strength));
+      movePlayerBy(windDirection * strength, 0);
       nextHazardAt = hazardClock + (type === "hurricane" ? 4.5 : 6);
       if (type === "hurricane" || type === "compound" || type === "wind") spawnImpactWarning();
     }
 
     if (type === "flood" || (type === "whiplash" && elapsed >= level.timer / 2)) {
       if (hazardClock >= nextHazardAt) {
-        if (player.y > 170 && player.y < 420) player.x = Math.max(12, Math.min(canvas.width - 12, player.x + windDirection * 28));
+        if (player.y > 170 && player.y < 420) movePlayerBy(windDirection * 28, 0);
         windDirection *= -1;
         nextHazardAt = hazardClock + 6;
       }
@@ -765,8 +797,7 @@
       if (!event.hit && event.life <= 0) {
         event.hit = true;
         if (Math.hypot(player.x - event.x, player.y - event.y) < 52 && hazardHitCooldown === 0) {
-          player.x += player.x < event.x ? -38 : 38;
-          player.y += player.y < event.y ? -26 : 26;
+          movePlayerBy(player.x < event.x ? -38 : 38, player.y < event.y ? -26 : 26);
           secondsLeft = Math.max(0, secondsLeft - 3);
           hazardHitCooldown = 2;
           document.getElementById("hazard-status").textContent = "A hazard struck nearby! You lost a few seconds.";
@@ -777,7 +808,7 @@
 
     if (type === "fire" && hazardHitCooldown === 0 && fireTiles.some((spot) => Math.hypot(player.x - (spot.x * tile + 16), player.y - (spot.y * tile + 16)) < 28)) {
       secondsLeft = Math.max(0, secondsLeft - 2);
-      player.x = Math.max(12, Math.min(canvas.width - 12, player.x + (player.x < 400 ? -20 : 20)));
+      movePlayerBy(player.x < 400 ? -20 : 20, 0);
       hazardHitCooldown = 2;
     }
   }
