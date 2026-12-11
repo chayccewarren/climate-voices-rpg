@@ -69,12 +69,11 @@ kbd { padding: 2px 6px; border: 1px solid #496456; border-radius: 4px; color: va
 .world-map-info h2 { margin: 12px 0 6px; }
 .world-map-info h3 { margin: 14px 0 4px; font-size: .92rem; }
 .map-instructions, .map-status { color: var(--muted); font-size: .78rem; line-height: 1.5; }
-.map-status { color: var(--gold); }
+.map-status { color: var(--green); }
 .map-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; color: var(--muted); font-size: .75rem; }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { display: inline-block; width: 10px; height: 10px; border: 1px solid #263d32; border-radius: 50%; }
 .legend-dot.playable { background: #9de0a8; }
-.legend-dot.planned { background: #d5d9c8; }
 .world-map-info .primary-button { width: 100%; margin-top: 7px; }
 .layout.map-mode { grid-template-columns: minmax(0, 1fr) 320px; }
 .sidebar.map-mode { display: block; }
@@ -86,6 +85,9 @@ select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-r
 #level-description, .hazard { margin: 4px 0; color: var(--muted); font-size: .79rem; line-height: 1.5; }
 .impact { margin: 8px 0 4px; color: #b6cbbb; font-size: .75rem; line-height: 1.5; }
 .hazard { color: #f2b68c; }
+.hazard-status { min-height: 1.1em; margin: 8px 0 0; color: var(--gold); font-size: .72rem; line-height: 1.4; }
+.hazard-meter { margin-top: 12px; }
+.hazard-meter .meter span { background: #f1a365; }
 .timer-line, .stat-label { display: flex; justify-content: space-between; align-items: center; }
 .timer-line { margin-top: 14px; font-size: .78rem; }
 .timer-line strong { color: var(--gold); font: 500 1.2rem ui-monospace, monospace; }

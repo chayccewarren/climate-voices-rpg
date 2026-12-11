@@ -17,18 +17,30 @@
   const mapPlayButton = document.getElementById("map-play");
   const tile = 32;
 
-  const stationsByLevel = {
-    1: [
-      { x: 5, y: 8, label: "MANGROVES", action: "BUILD", npc: "Lina, a local fisher", task: "Replant the mangrove coast", effect: "mangroves" },
-      { x: 19, y: 5, label: "SHELTER", action: "ACT", npc: "Tomas, a barangay volunteer", task: "Evacuate the barangay to the storm shelter", effect: "shelter" }
-    ],
-    15: [
-      { x: 4, y: 6, label: "FIREBREAK", action: "BUILD", npc: "Rae, a forest crew leader", task: "Cut safe firebreaks in the Western forests", effect: "firebreak" },
-      { x: 10, y: 9, label: "SHELTER", action: "ACT", npc: "Jordan, a Colorado volunteer", task: "Open emergency shelters in Colorado", effect: "shelter" },
-      { x: 17, y: 5, label: "MIAMI", action: "BUILD", npc: "Dr. Alvarez, a coastal engineer", task: "Retrofit Miami's coastal foundations", effect: "barrier" },
-      { x: 21, y: 10, label: "POWER", action: "ACT", npc: "Nia, an energy organizer", task: "Shut down major fossil-fuel plants", effect: "cleanPower" }
-    ]
+  const stationLocations = {
+    1: [[5, 8], [19, 5]],
+    2: [[4, 7], [20, 5], [12, 12]],
+    3: [[4, 10], [12, 5], [20, 10]],
+    4: [[5, 4], [20, 5], [12, 11]],
+    5: [[4, 8], [20, 8], [12, 4]],
+    6: [[4, 5], [20, 10], [12, 7]],
+    7: [[4, 10], [20, 4], [12, 12]],
+    8: [[4, 5], [20, 10], [12, 4]],
+    9: [[4, 8], [20, 8], [12, 3]],
+    10: [[5, 10], [20, 6], [12, 3]],
+    11: [[4, 5], [20, 5], [12, 12]],
+    12: [[4, 5], [20, 7], [12, 12]],
+    13: [[4, 6], [20, 6], [12, 12]],
+    14: [[6, 7], [18, 5], [12, 8]],
+    15: [[4, 6], [10, 9], [17, 5], [21, 10]]
   };
+
+  function stationsForLevel(entry) {
+    return entry.missions.map((mission, index) => {
+      const [x, y] = stationLocations[entry.id][index];
+      return { ...mission, x, y, done: false, talked: false };
+    });
+  }
 
   let level;
   let stations = [];
@@ -45,11 +57,47 @@
   let lastWind = 0;
   let windDirection = 1;
   let shortcutUsed = false;
+  let hazardClock = 0;
+  let nextHazardAt = 6;
+  let nextFireSpread = 7;
+  let hazardHitCooldown = 0;
+  let hazardEvents = [];
+  let fireTiles = [];
+  let heat = 0;
+  let food = 100;
+  let scrambledUntil = 0;
+  let erosionSteps = 0;
+  let lastErosionAnnounced = 0;
+  let phaseAnnounced = false;
   let dialogueQueue = [];
   let dialogueAfter = null;
 
   const byId = (id) => LevelRegistry.find((entry) => entry.id === id);
   const lines = (speaker, text) => [{ speaker, text }];
+  const hazardBriefings = {
+    wind: "Wind gusts and flying debris can push you off course.",
+    icefall: "Watch for warning circles before falling ice impacts.",
+    heat: "Heat builds in open sun; the marked shade helps you recover.",
+    fire: "Fire spreads over time. Stay clear of burning patches.",
+    flood: "Flash-flood currents periodically sweep across the road.",
+    dust: "Dust devils periodically scramble your direction.",
+    sandstorm: "Sand gusts push across the valley. Hold your route.",
+    whiplash: "Heat drains stamina first; flash flooding begins halfway through.",
+    conflict: "Water-sharing tensions slow travel. Mediate a fair treaty.",
+    saltwater: "Saltwater is advancing from the coast into fields and wells.",
+    food: "Food supplies decrease over time; get the cooperative food bank running.",
+    landslide: "Watch the hillside for a sliding-rock warning.",
+    hurricane: "Hurricane winds push hard; warning circles mark dangerous impacts.",
+    erosion: "Shore tiles collapse every 15 seconds. Stay inside the highlighted coast.",
+    compound: "Smoke, snowmelt floods, and coastal water are converging."
+  };
+
+  for (const entry of LevelRegistry) {
+    const option = document.createElement("option");
+    option.value = String(entry.id);
+    option.textContent = `${String(entry.id).padStart(2, "0")} · ${entry.place} — ${entry.title}`;
+    levelSelect.append(option);
+  }
 
   function setDialogue(messages, after) {
     dialogue.set(messages);
@@ -70,15 +118,28 @@
   function loadLevel(id, usePreviewSetup) {
     level = byId(id);
     if (!level) return;
+    selectedMapLevel = id;
     if (id === 15 && usePreviewSetup) gameState.seedEarlierRegions(Number(priorWinsSelect.value));
     levelSelect.value = String(id);
     finaleSetup.classList.toggle("hidden", id !== 15);
-    stations = (stationsByLevel[id] || []).map((station) => ({ ...station, done: false, talked: false }));
+    stations = stationsForLevel(level);
     player = { x: 400, y: 350, speed: 150 };
     secondsLeft = level.timer * gameState.timerMultiplier();
     elapsed = 0;
     lastWind = 0;
     windDirection = 1;
+    hazardClock = 0;
+    nextHazardAt = 6;
+    nextFireSpread = 7;
+    hazardHitCooldown = 0;
+    hazardEvents = [];
+    fireTiles = id === 4 ? [{ x: 8, y: 7 }, { x: 16, y: 9 }] : [];
+    heat = 0;
+    food = 100;
+    scrambledUntil = 0;
+    erosionSteps = 0;
+    lastErosionAnnounced = 0;
+    phaseAnnounced = false;
     currentStation = null;
     ended = false;
     ending = false;
@@ -88,16 +149,18 @@
     mapToolbar.classList.add("hidden");
     layout.classList.remove("map-mode");
     sidebar.classList.remove("map-mode");
+    mapInfo.classList.add("hidden");
     canvas.setAttribute("aria-label", `Level ${level.id} gameplay map: ${level.place}`);
+    document.getElementById("hazard-status").textContent = hazardBriefings[level.hazardType];
     const opening = id === 1
       ? [
           { speaker: "Mother Nature", text: "Grandma Nature is coming home to check on me. The storm is already gathering over this coastal barangay." },
           { speaker: "Mother Nature", text: "I cannot heal every wound alone. People are living with the consequences too. Will you help us listen, repair harm, and protect this home?" }
         ]
-      : [
-          { speaker: "Mother Nature", text: "From wildfire smoke to Colorado's snow and floods, and Miami's rising seas, these crises are connected." },
-          { speaker: "Mother Nature", text: "We cannot control every storm, but we can change how much harm we cause and how we prepare. Are we on a runaway train, flying too close like Icarus?" }
-        ];
+      : [{
+          speaker: "Mother Nature",
+          text: `We have reached ${level.place}, where people are facing ${level.crisis.toLowerCase()}. We cannot control every hazard, but we can choose how to prepare and who to protect.`
+        }];
     setDialogue(opening);
     updatePanels();
     draw();
@@ -129,13 +192,13 @@
     currentStation = station;
     setDialogue(lines(station.npc, station.talked
       ? `We still need help here: ${station.task.toLowerCase()}.`
-      : `The storm is closing in. ${station.task} We need a plan that protects everyone.`));
+      : `${level.hazard} Our community needs you to ${station.task.toLowerCase()}. We need a plan that protects everyone.`));
     station.talked = true;
   }
 
   function useCommand(command) {
     if (mode !== "playing" || ended) return;
-    const station = currentStation && !currentStation.done ? currentStation : activeStation();
+    const station = activeStation();
     if (command === "SHORTCUT") {
       takeShortcut();
       return;
@@ -179,6 +242,8 @@
     station.done = true;
     gameState.adjustStewardship(8);
     gameState.adjustEmissions(-4);
+    gameState[station.effect] = true;
+    if (level.id === 11) food = Math.min(100, food + (station.effect === "cooperative" ? 45 : 12));
     if (station.effect === "mangroves") gameState.mangrovesRestored = true;
     if (station.effect === "shelter") gameState.refugeesProtected = true;
     if (station.effect === "firebreak") gameState.firebreakBuilt = true;
@@ -194,6 +259,7 @@
   }
 
   function taskResponse(station) {
+    if (station.response) return station.response;
     if (station.effect === "mangroves") return "The mangroves are taking root. Their tangled roots will soften the waves and shelter marine life.";
     if (station.effect === "shelter" && level.id === 1) return "Families are safe in the storm shelter. The village chose to protect everyone, not just the resort.";
     if (station.effect === "shelter") return "The Colorado shelter is open. Neighbors have a warm, safe place while the snow and flood warnings pass.";
@@ -209,13 +275,13 @@
     }
     shortcutUsed = true;
     gameState.adjustStewardship(-12);
-    gameState.adjustEmissions(level.id === 1 ? 10 : 15);
+    gameState.adjustEmissions(level.id === 4 || level.id === 15 ? 15 : 10);
     if (level.id === 1) {
       gameState.villagersHostile = true;
-      setDialogue(lines("Corporate Liaison", "The resort seawall is up quickly. It was cheaper to protect the people who bring in money, but the fishing village is exposed. People will remember who was left behind."));
+      setDialogue(lines("Corporate Liaison", level.shortcut));
     } else {
       gameState.buildingWarningsIgnored = true;
-      setDialogue(lines("Corporate Liaison", "Keep the coal plants running and postpone inspections; it saves money now. But smoke thickens and the foundations keep failing. It won't affect us in our lifetime, right?"));
+      setDialogue(lines("Corporate Liaison", level.shortcut));
       secondsLeft = Math.min(level.timer, secondsLeft + 8);
     }
     for (const station of stations) station.done = true;
@@ -238,19 +304,30 @@
     if (level.id === 15) {
       ending = true;
       const verdict = gameState.ending();
-      showOverlay(verdict.title, verdict.text, "Restart the run", () => loadLevel(1, false));
+      showOverlay(verdict.title, verdict.text, "Restart the run", startNewRun);
       setDialogue(lines("Grandma Nature", verdict.text));
     } else if (stabilized) {
-      showOverlay("Region stabilized", "The barangay is safer, and your choices will travel with you. See where the journey leads next on the world map.", "Choose next region on map", () => {
-        selectedMapLevel = 15;
-        priorWinsSelect.value = String(gameState.disasters_prevented);
-        enterWorldMap("menu");
-      });
-      setDialogue(lines("Mother Nature", "We did it together. The storm still carries the consequences of our choices into the future."));
+      const next = byId(level.id + 1);
+      showOverlay("Region stabilized", `The community has a safer path forward. Your choices will shape the conditions in ${next.place}.`, `Continue to Level ${next.id}`, () => loadLevel(next.id, false));
+      setDialogue(lines("Mother Nature", `We did it together. ${next.place} is next, and our choices will travel with us.`));
     } else {
-      showOverlay("The disaster struck", "The region was not stabilized in time. People are displaced, and those consequences will follow the world into the finale.", "Try the region again", () => loadLevel(level.id, false));
+      gameState.displacedCommunities = true;
+      gameState.regionalSmoke = true;
+      gameState.extremeWeather = true;
+      const actions = [{ label: "Retry region", primary: true, action: () => loadLevel(level.id, false) }];
+      const next = byId(level.id + 1);
+      actions.push({ label: `Continue to Level ${next.id}`, action: () => loadLevel(next.id, false) });
+      showPanel("The disaster struck", "The region was not stabilized in time. Displaced families, smoke, and harsher weather will follow the campaign.", actions);
       setDialogue(lines("Mother Nature", "We ran out of time. The disaster has struck, and the people displaced here will need support in the next region."));
     }
+  }
+
+  function startNewRun() {
+    Object.assign(gameState, new GameState());
+    priorWinsSelect.value = "0";
+    selectedMapLevel = 1;
+    loadLevel(1, false);
+    showStartMenu();
   }
 
   function showOverlay(title, text, buttonText, callback) {
@@ -328,6 +405,7 @@
     mode = "map";
     overlay.classList.add("hidden");
     mapToolbar.classList.remove("hidden");
+    mapInfo.classList.remove("hidden");
     layout.classList.add("map-mode");
     sidebar.classList.add("map-mode");
     if (!mapLevelSelect.options.length) {
@@ -349,12 +427,9 @@
     mapLevelSelect.value = String(selected.id);
     document.getElementById("map-level-title").textContent = `Level ${selected.id} · ${selected.place}`;
     document.getElementById("map-level-crisis").textContent = `${selected.crisis}: ${selected.impact}`;
-    const playable = selected.id === 1 || selected.id === 15;
-    document.getElementById("map-level-status").textContent = playable
-      ? "Playable prototype"
-      : "Mapped campaign region · gameplay not built yet";
-    mapPlayButton.disabled = !playable;
-    mapPlayButton.textContent = playable ? `Enter Level ${selected.id}` : "Planned region — not playable yet";
+    document.getElementById("map-level-status").textContent = `Ready · ${selected.timer}s · ${selected.hazard}`;
+    mapPlayButton.disabled = false;
+    mapPlayButton.textContent = `Enter Level ${selected.id}`;
     canvas.setAttribute("aria-label", `World map. Level ${selected.id}, ${selected.place} selected.`);
     drawWorldMap();
   }
@@ -363,6 +438,7 @@
     layout.classList.remove("map-mode");
     sidebar.classList.remove("map-mode");
     mapToolbar.classList.add("hidden");
+    mapInfo.classList.add("hidden");
     if (mapReturnMode === "playing") {
       mode = "playing";
       overlay.classList.add("hidden");
@@ -397,6 +473,7 @@
     document.getElementById("carbon-value").textContent = `${gameState.carbon_emissions_level} / 100`;
     document.getElementById("carbon-meter").style.width = `${gameState.carbon_emissions_level}%`;
     document.getElementById("prevented-value").textContent = `${gameState.disasters_prevented} / 15`;
+    updateHazardMeter();
     const consequences = [
       idHasHostility() ? "Fishing villagers distrust you." : "",
       gameState.displacedCommunities ? "Displaced families need shelter." : "",
@@ -417,6 +494,34 @@
       ? `${nearby.npc} is nearby. E to talk · ${nearby.action} to ${nearby.task.toLowerCase()}.`
       : "Move near a marked place and press E. TALK reveals what the community needs.";
     renderDialogue();
+  }
+
+  function updateHazardMeter() {
+    const card = document.getElementById("hazard-meter-card");
+    const type = level.hazardType;
+    const visible = type === "heat" || type === "food" || type === "whiplash";
+    card.classList.toggle("hidden", !visible);
+    if (!visible) return;
+    const label = document.getElementById("hazard-meter-label");
+    const value = document.getElementById("hazard-meter-value");
+    const meter = document.getElementById("hazard-meter");
+    if (type === "food") {
+      label.textContent = "Community food supply";
+      value.textContent = `${Math.ceil(food)}%`;
+      meter.style.width = `${food}%`;
+      meter.style.background = food < 30 ? "#ff8875" : "#f1a365";
+    } else if (type === "whiplash") {
+      const floodPhase = elapsed >= 45;
+      label.textContent = "Weather cycle";
+      value.textContent = floodPhase ? "Flood" : "Heat";
+      meter.style.width = `${Math.min(100, elapsed / 90 * 100)}%`;
+      meter.style.background = floodPhase ? "#6ec8e0" : "#f1a365";
+    } else {
+      label.textContent = "Heat strain";
+      value.textContent = `${Math.ceil(heat)}%`;
+      meter.style.width = `${heat}%`;
+      meter.style.background = heat > 70 ? "#ff8875" : "#f1a365";
+    }
   }
 
   function advanceDialogue() {
@@ -463,9 +568,7 @@
   canvas.addEventListener("click", selectMapMarker);
   mapLevelSelect.addEventListener("change", () => updateMapSelection(mapLevelSelect.value));
   mapPlayButton.addEventListener("click", () => {
-    if (selectedMapLevel === 1 || selectedMapLevel === 15) {
-      loadLevel(selectedMapLevel, selectedMapLevel === 15 && mapReturnMode === "menu");
-    }
+    loadLevel(selectedMapLevel, selectedMapLevel === 15 && mapReturnMode === "menu");
   });
   document.getElementById("map-back").addEventListener("click", leaveWorldMap);
   document.getElementById("world-map-button").addEventListener("click", () => {
@@ -486,13 +589,7 @@
       updatePanels();
     }
   });
-  document.getElementById("restart").addEventListener("click", () => {
-    Object.assign(gameState, new GameState());
-    priorWinsSelect.value = "0";
-    selectedMapLevel = 1;
-    loadLevel(1, false);
-    showStartMenu();
-  });
+  document.getElementById("restart").addEventListener("click", startNewRun);
 
   function update(delta) {
     if (mode === "playing") {
@@ -500,28 +597,314 @@
       renderDialogue();
     }
     if (mode === "playing" && !ended) {
+      elapsed += delta;
+      hazardClock += delta;
+      const objectivesComplete = stations.length > 0 && stations.every((station) => station.done);
+      if (!objectivesComplete) secondsLeft -= delta;
       let dx = 0;
       let dy = 0;
       if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
       if (keys.has("arrowright") || keys.has("d")) dx += 1;
       if (keys.has("arrowup") || keys.has("w")) dy -= 1;
       if (keys.has("arrowdown") || keys.has("s")) dy += 1;
-      const magnitude = Math.hypot(dx, dy) || 1;
-      player.x = Math.max(12, Math.min(canvas.width - 12, player.x + dx / magnitude * player.speed * delta));
-      player.y = Math.max(12, Math.min(canvas.height - 12, player.y + dy / magnitude * player.speed * delta));
-      elapsed += delta;
-      secondsLeft -= delta;
-      if (level.id === 1 && elapsed - lastWind >= 5) {
-        lastWind = elapsed;
-        windDirection *= -1;
-        player.x = Math.max(18, Math.min(canvas.width - 18, player.x + windDirection * 12));
+      if (elapsed < scrambledUntil) {
+        dx *= -1;
+        dy *= -1;
       }
+      const magnitude = Math.hypot(dx, dy) || 1;
+      let speed = player.speed;
+      if ((level.hazardType === "heat" && heat > 75) || (level.hazardType === "whiplash" && elapsed < 45 && heat > 75)) speed *= .72;
+      if (level.hazardType === "conflict" && !stations.some((station) => station.effect === "treaty" && station.done)
+        && Math.hypot(player.x - 400, player.y - 224) < 70) speed *= .5;
+      player.x += dx / magnitude * speed * delta;
+      player.y += dy / magnitude * speed * delta;
+      if (level.hazardType === "erosion") {
+        erosionSteps = Math.min(5, Math.floor(elapsed / 15));
+      }
+      const bounds = safeBounds();
+      player.x = Math.max(bounds.left, Math.min(bounds.right, player.x));
+      player.y = Math.max(bounds.top, Math.min(bounds.bottom, player.y));
+      if (!objectivesComplete) updateRegionalHazards(delta);
+      player.x = Math.max(bounds.left, Math.min(bounds.right, player.x));
+      player.y = Math.max(bounds.top, Math.min(bounds.bottom, player.y));
       if (secondsLeft <= 0) {
         secondsLeft = 0;
         finishLevel(false);
       }
       updatePanels();
     }
+  }
+
+  function safeBounds() {
+    const margin = level && level.hazardType === "erosion" ? erosionSteps * 24 : 0;
+    return {
+      left: 12 + margin,
+      right: canvas.width - 12 - margin,
+      top: 12 + margin,
+      bottom: canvas.height - 12 - margin
+    };
+  }
+
+  function updateRegionalHazards(delta) {
+    const type = level.hazardType;
+    hazardHitCooldown = Math.max(0, hazardHitCooldown - delta);
+
+    if (type === "heat" || (type === "whiplash" && elapsed < 45)) {
+      const shaded = player.x > 260 && player.x < 540 && player.y < 255;
+      heat = Math.max(0, Math.min(100, heat + delta * (shaded ? -18 : 7)));
+      if (heat >= 100) {
+        heat = 55;
+        secondsLeft -= 3;
+        document.getElementById("hazard-status").textContent = "Heat exhaustion: find shade to recover.";
+      }
+    }
+
+    if (type === "food") {
+      food = Math.max(0, food - delta * .34);
+      if (food === 0 && Math.floor(hazardClock) % 8 === 0) secondsLeft -= delta * 1.8;
+    }
+
+    if (type === "dust" && hazardClock >= nextHazardAt) {
+      scrambledUntil = elapsed + 2.2;
+      nextHazardAt = hazardClock + 9;
+    }
+
+    if (type === "fire" && hazardClock >= nextFireSpread && fireTiles.length < 12) {
+      const source = fireTiles[Math.floor(Math.random() * fireTiles.length)] || { x: 12, y: 7 };
+      fireTiles.push({
+        x: Math.max(2, Math.min(22, source.x + Math.floor(Math.random() * 5) - 2)),
+        y: Math.max(2, Math.min(12, source.y + Math.floor(Math.random() * 5) - 2))
+      });
+      nextFireSpread = hazardClock + 8;
+    }
+
+    if (["wind", "sandstorm", "hurricane", "compound"].includes(type) && hazardClock >= nextHazardAt) {
+      lastWind = hazardClock;
+      windDirection *= -1;
+      const strength = type === "hurricane" ? 34 : type === "compound" ? 22 : type === "sandstorm" ? 20 : 16;
+      player.x = Math.max(12, Math.min(canvas.width - 12, player.x + windDirection * strength));
+      nextHazardAt = hazardClock + (type === "hurricane" ? 4.5 : 6);
+      if (type === "hurricane" || type === "compound" || type === "wind") spawnImpactWarning();
+    }
+
+    if (type === "flood" || (type === "whiplash" && elapsed >= 45)) {
+      if (hazardClock >= nextHazardAt) {
+        if (player.y > 170 && player.y < 420) player.x = Math.max(12, Math.min(canvas.width - 12, player.x + windDirection * 28));
+        windDirection *= -1;
+        nextHazardAt = hazardClock + 6;
+      }
+    }
+
+    if (type === "icefall" || type === "landslide") {
+      if (hazardClock >= nextHazardAt) {
+        spawnImpactWarning();
+        nextHazardAt = hazardClock + (type === "icefall" ? 7 : 6.5);
+      }
+    }
+
+    if (type === "whiplash" && elapsed >= 45 && !phaseAnnounced) {
+      phaseAnnounced = true;
+      document.getElementById("hazard-status").textContent = "Weather flip: flash-flood currents are sweeping the basin.";
+    }
+
+    if (type === "erosion") {
+      if (erosionSteps > lastErosionAnnounced) {
+        lastErosionAnnounced = erosionSteps;
+        document.getElementById("hazard-status").textContent = `The coast receded. Safe map area: ${Math.max(28, 100 - erosionSteps * 14)}%.`;
+      }
+    }
+
+    if (type === "saltwater" && Math.floor(elapsed / 15) > Math.floor((elapsed - delta) / 15)) {
+      document.getElementById("hazard-status").textContent = "Saltwater is spreading inland. Stay off the pale, contaminated tiles.";
+    }
+
+    if (type === "conflict" && !stations.some((station) => station.effect === "treaty" && station.done)) {
+      document.getElementById("hazard-status").textContent = "Water-sharing tensions are slowing travel. Mediate a fair treaty.";
+    } else if (type === "dust" && elapsed < scrambledUntil) {
+      document.getElementById("hazard-status").textContent = "Dust devil! Controls are briefly scrambled.";
+    } else if (type === "fire" && fireTiles.length > 2) {
+      document.getElementById("hazard-status").textContent = "Fire is spreading. Re-wet peatland and avoid the burning patches.";
+    } else if (type === "food" && food < 35) {
+      document.getElementById("hazard-status").textContent = "Food supplies are running low. Get the cooperative food bank running.";
+    } else if (type === "heat" && heat > 65) {
+      document.getElementById("hazard-status").textContent = "Heat is building. Cool off in shade between tasks.";
+    } else if (type === "icefall") {
+      document.getElementById("hazard-status").textContent = "Icefall warnings appear before each impact. Keep moving.";
+    } else if (type === "landslide") {
+      document.getElementById("hazard-status").textContent = "Watch the hillside for a sliding-rock warning.";
+    } else if (type === "wind" || type === "hurricane") {
+      document.getElementById("hazard-status").textContent = "Strong gusts can push you off course. Keep an eye on the wind.";
+    } else if (type === "sandstorm") {
+      document.getElementById("hazard-status").textContent = "Sand gusts push across the valley. Hold your route.";
+    } else if (type === "flood") {
+      document.getElementById("hazard-status").textContent = "Flood currents periodically sweep across the road.";
+    } else if (type === "whiplash" && elapsed < 45) {
+      document.getElementById("hazard-status").textContent = "Heat drains stamina first; the basin floods after the weather flips.";
+    } else if (type === "saltwater") {
+      document.getElementById("hazard-status").textContent = "The saltwater edge is advancing from the coast.";
+    } else if (type === "dust") {
+      document.getElementById("hazard-status").textContent = "Dust devils periodically scramble your direction.";
+    } else if (type === "erosion") {
+      document.getElementById("hazard-status").textContent = "Shore tiles collapse every 15 seconds. Stay inside the highlighted coast.";
+    } else if (type === "compound") {
+      document.getElementById("hazard-status").textContent = "Smoke, snowmelt floods, and coastal water are converging.";
+    }
+
+    for (const event of hazardEvents) {
+      event.life -= delta;
+      if (!event.hit && event.life <= 0) {
+        event.hit = true;
+        if (Math.hypot(player.x - event.x, player.y - event.y) < 52 && hazardHitCooldown === 0) {
+          player.x += player.x < event.x ? -38 : 38;
+          player.y += player.y < event.y ? -26 : 26;
+          secondsLeft = Math.max(0, secondsLeft - 3);
+          hazardHitCooldown = 2;
+          document.getElementById("hazard-status").textContent = "A hazard struck nearby! You lost a few seconds.";
+        }
+      }
+    }
+    hazardEvents = hazardEvents.filter((event) => event.life > -.5);
+
+    if (type === "fire" && hazardHitCooldown === 0 && fireTiles.some((spot) => Math.hypot(player.x - (spot.x * tile + 16), player.y - (spot.y * tile + 16)) < 28)) {
+      secondsLeft = Math.max(0, secondsLeft - 2);
+      player.x = Math.max(12, Math.min(canvas.width - 12, player.x + (player.x < 400 ? -20 : 20)));
+      hazardHitCooldown = 2;
+    }
+  }
+
+  function spawnImpactWarning() {
+    hazardEvents.push({
+      x: 65 + Math.random() * (canvas.width - 130),
+      y: 75 + Math.random() * (canvas.height - 150),
+      life: 1.5,
+      hit: false
+    });
+  }
+
+  function drawRegionalHazards() {
+    const type = level.hazardType;
+    ctx.save();
+
+    if (type === "heat" || (type === "whiplash" && elapsed < 45)) {
+      ctx.fillStyle = `rgba(247,174,88,${.025 + heat / 800})`;
+      ctx.fillRect(0, 32, canvas.width, canvas.height - 32);
+      ctx.fillStyle = "#fff1bd55";
+      ctx.fillRect(276, 142, 248, 106);
+      ctx.strokeStyle = "#f4e3a9aa";
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(276, 142, 248, 106);
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#f7f0d7";
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("COOLING SHADE", 400, 136);
+    }
+
+    if (type === "flood" || (type === "whiplash" && elapsed >= 45)) {
+      const currentY = type === "whiplash" ? 210 + Math.sin(elapsed * 1.8) * 55 : 300 + Math.sin(elapsed * 1.4) * 22;
+      ctx.fillStyle = "rgba(60,163,190,.34)";
+      ctx.fillRect(0, currentY, canvas.width, 48);
+      ctx.strokeStyle = "#c2edf1a8";
+      ctx.lineWidth = 2;
+      for (let x = 0; x < canvas.width; x += 44) {
+        ctx.beginPath();
+        ctx.moveTo(x + (elapsed * 45) % 44, currentY + 18);
+        ctx.lineTo(x + 22 + (elapsed * 45) % 44, currentY + 18);
+        ctx.stroke();
+      }
+    }
+
+    if (type === "fire") {
+      for (const spot of fireTiles) {
+        const x = spot.x * tile;
+        const y = spot.y * tile;
+        ctx.fillStyle = "#e45d2d88";
+        ctx.fillRect(x + 3, y + 3, tile - 6, tile - 6);
+        ctx.fillStyle = "#ffc45a";
+        ctx.beginPath();
+        ctx.moveTo(x + 7, y + 27);
+        ctx.lineTo(x + 14, y + 8 - Math.sin(elapsed * 8 + spot.x) * 3);
+        ctx.lineTo(x + 19, y + 21);
+        ctx.lineTo(x + 26, y + 4 - Math.cos(elapsed * 7 + spot.y) * 3);
+        ctx.lineTo(x + 25, y + 28);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(78,57,51,.12)";
+      ctx.fillRect(0, 32, canvas.width, canvas.height - 32);
+    }
+
+    if (type === "saltwater") {
+      const frontRow = 14 - Math.min(7, Math.floor(elapsed / 15));
+      ctx.fillStyle = "rgba(226,225,192,.35)";
+      ctx.fillRect(0, frontRow * tile, canvas.width, canvas.height - frontRow * tile);
+      ctx.strokeStyle = "#fff4d1";
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(0, frontRow * tile);
+      ctx.lineTo(canvas.width, frontRow * tile);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (type === "erosion") {
+      const bounds = safeBounds();
+      ctx.fillStyle = "rgba(28,50,53,.77)";
+      ctx.fillRect(0, 0, canvas.width, bounds.top);
+      ctx.fillRect(0, bounds.bottom, canvas.width, canvas.height - bounds.bottom);
+      ctx.fillRect(0, bounds.top, bounds.left, bounds.bottom - bounds.top);
+      ctx.fillRect(bounds.right, bounds.top, canvas.width - bounds.right, bounds.bottom - bounds.top);
+      ctx.strokeStyle = "#e5d7a4";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+    }
+
+    if (type === "conflict" && !stations.some((station) => station.effect === "treaty" && station.done)) {
+      for (const [x, color] of [[376, "#d88958"], [424, "#81a3ba"]]) {
+        ctx.fillStyle = "#372f29";
+        ctx.fillRect(x - 9, 224, 18, 30);
+        ctx.fillStyle = color;
+        ctx.fillRect(x - 8, 205, 16, 20);
+        ctx.fillStyle = "#f3d9b4";
+        ctx.fillRect(x - 5, 194, 10, 11);
+      }
+      ctx.fillStyle = "#f7ecd0";
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("WATER DISPUTE", 400, 185);
+    }
+
+    if (type === "dust" || type === "sandstorm" || type === "hurricane" || type === "compound") {
+      const alpha = type === "hurricane" ? .11 : type === "sandstorm" ? .09 : .055;
+      ctx.strokeStyle = `rgba(237,221,184,${alpha + Math.sin(elapsed * 2) * .025})`;
+      ctx.lineWidth = type === "hurricane" ? 3 : 2;
+      for (let i = 0; i < 10; i += 1) {
+        const y = (i * 59 + elapsed * (type === "hurricane" ? 28 : 18)) % canvas.height;
+        const x = (i * 113 + elapsed * windDirection * 24) % canvas.width;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 48, y - 10);
+        ctx.stroke();
+      }
+    }
+
+    for (const event of hazardEvents) {
+      if (event.hit) continue;
+      const radius = event.life > 0 ? 14 + (1.5 - event.life) * 13 : 34;
+      ctx.beginPath();
+      ctx.arc(event.x, event.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = event.life > 0 ? "#ffcd5460" : "#ff765f62";
+      ctx.fill();
+      ctx.strokeStyle = event.life > 0 ? "#ffe39b" : "#ffd0bb";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fff4dc";
+      ctx.font = "bold 12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(event.life > 0 ? "!" : "!", event.x, event.y + 4);
+    }
+
+    ctx.restore();
   }
 
   function draw() {
@@ -534,11 +917,12 @@
         drawTile(x, y, palette);
       }
     }
+    if (level.id === 15) drawClimateEffects(progress);
+    if (level.id === 1) drawStorm(progress);
+    drawRegionalHazards(progress);
     drawWorldLabels();
     for (const station of stations) drawStation(station);
     drawPlayer();
-    if (level.id === 15) drawClimateEffects(progress);
-    else if (level.id === 1) drawStorm(progress);
   }
 
   const landmasses = [
@@ -607,11 +991,10 @@
 
     ctx.fillStyle = "#d5e8d2";
     ctx.font = "500 12px ui-monospace, monospace";
-    ctx.fillText("WORLD CAMPAIGN MAP", 18, 24);
+    ctx.fillText("WORLD CAMPAIGN MAP", 18, 66);
     for (const entry of LevelRegistry) {
       const point = mapMarkerPoint(entry);
       const selected = entry.id === selectedMapLevel;
-      const playable = entry.id === 1 || entry.id === 15;
       if (selected) {
         ctx.beginPath();
         ctx.arc(point.x, point.y, 18, 0, Math.PI * 2);
@@ -620,7 +1003,7 @@
       }
       ctx.beginPath();
       ctx.arc(point.x, point.y, selected ? 13 : 10, 0, Math.PI * 2);
-      ctx.fillStyle = selected ? "#f5cf72" : (playable ? "#9de0a8" : "#d5d9c8");
+      ctx.fillStyle = selected ? "#f5cf72" : "#9de0a8";
       ctx.fill();
       ctx.lineWidth = selected ? 3 : 1;
       ctx.strokeStyle = selected ? "#fff3c9" : "#173027";
@@ -672,74 +1055,152 @@
     }
     if (nearest) {
       updateMapSelection(nearest.id);
-      if (nearest.id === 1 || nearest.id === 15) {
-        loadLevel(nearest.id, nearest.id === 15 && mapReturnMode === "menu");
-      }
+      loadLevel(nearest.id, nearest.id === 15 && mapReturnMode === "menu");
     }
   }
 
   function paletteFor(currentLevel, progress) {
     const recovered = shortcutUsed ? 0 : stations.filter((station) => station.done).length / Math.max(1, stations.length);
-    if (currentLevel.id === 1) return {
-      land: recovered ? "#5d9b69" : "#84734c", grass: recovered ? "#81b66b" : "#69734b",
-      water: `rgb(${Math.round(34 + progress * 22)},${Math.round(103 - progress * 28)},${Math.round(138 - progress * 18)})`,
-      sand: recovered ? "#b6a36a" : "#9c8761", roof: "#815649"
+    const paletteByBiome = {
+      coast: { land: "#6d7950", grass: "#8aa35c", water: "#26718a", sand: "#b69e68", accent: "#326343" },
+      glacier: { land: "#8b9b99", grass: "#71837c", water: "#3d9bb4", sand: "#c5d8d6", accent: "#e5f0ec" },
+      savanna: { land: "#aa7548", grass: "#b58d50", water: "#337d8b", sand: "#c59b5e", accent: "#786642" },
+      forest: { land: "#365d42", grass: "#4b7747", water: "#326c65", sand: "#92774d", accent: "#82945a" },
+      flood: { land: "#9b8a54", grass: "#84904c", water: "#3e899a", sand: "#b09c65", accent: "#718744" },
+      desert: { land: "#a77a4e", grass: "#77794a", water: "#40818a", sand: "#c59a61", accent: "#89603d" },
+      delta: { land: "#68864f", grass: "#83a95b", water: "#3c8994", sand: "#b8a06a", accent: "#a6b267" },
+      finale: { land: "#736249", grass: "#77885d", water: "#347d98", sand: "#b29c71", accent: "#a3b8b0" }
     };
+    const palette = { ...paletteByBiome[currentLevel.map] };
+    if (recovered > 0) {
+      palette.grass = recovered > .55 ? "#97bd70" : "#86aa62";
+      palette.accent = recovered > .55 ? "#bad88b" : "#94b875";
+    }
+    if (shortcutUsed) {
+      palette.land = "#68584b";
+      palette.grass = "#6b6849";
+      palette.accent = "#8c5c43";
+    }
+    palette.water = currentLevel.map === "coast" || currentLevel.map === "delta"
+      ? `rgb(${Math.round(38 + progress * 22)},${Math.round(116 - progress * 24)},${Math.round(139 - progress * 18)})`
+      : palette.water;
     return {
-      land: recovered > .45 ? "#537c51" : "#625d4c", grass: recovered > .45 ? "#759b5a" : "#5c644e",
-      water: `rgb(${Math.round(39 + progress * 22)},${Math.round(91 - progress * 26)},${Math.round(128 - progress * 16)})`,
-      sand: "#918265", roof: "#7b5142"
+      ...palette,
+      land: palette.land,
+      roof: "#815649"
     };
   }
 
   function drawTile(x, y, palette) {
     const px = x * tile;
     const py = y * tile;
-    let color = palette.land;
-    if (level.id === 1) {
-      if (y >= 11) color = palette.water;
+    const biome = level.map;
+    let color = (x + y) % 4 === 0 ? palette.grass : palette.land;
+
+    if (biome === "coast") {
+      if (y >= 11 || (level.id === 13 && x > 21 && y > 5)) color = palette.water;
       else if (y >= 9) color = palette.sand;
-      else color = (x + y) % 4 === 0 ? palette.grass : palette.land;
-      if (y < 8 && (x * 3 + y * 7) % 11 === 0) color = "#305b3e";
-    } else if (level.id === 15) {
-      if (x < 8) color = (x + y) % 4 === 0 ? "#594b3d" : "#736048";
-      else if (x < 16) color = y < 5 ? "#b2c1c0" : "#788876";
+      if (y < 9 && (x * 3 + y * 7) % 9 === 0) color = palette.accent;
+    } else if (biome === "glacier") {
+      const waterline = 11 - Math.min(3, Math.floor(elapsed / 30));
+      color = y >= waterline && x > 15 ? palette.water : (x + y) % 5 === 0 ? palette.land : palette.sand;
+      if (x % 6 === 0 && y > 2 && y < 10) color = "#afc4c0";
+    } else if (biome === "savanna") {
+      color = (x * 7 + y * 3) % 5 === 0 ? palette.sand : palette.land;
+      if (y === 9 || (y === 8 && x % 4 === 0)) color = palette.water;
+      if ((x * 13 + y * 11) % 17 === 0) color = "#d1a462";
+    } else if (biome === "forest") {
+      color = (x * 5 + y * 3) % 7 === 0 ? palette.land : palette.grass;
+      if (level.id === 12 && (x > 14 && y < 7)) color = palette.sand;
+      if (level.id === 4 && ((x + y * 2) % 11 === 0)) color = "#746044";
+    } else if (biome === "flood") {
+      color = (x % 4 === 0 || y % 3 === 0) ? palette.grass : palette.sand;
+      if (y === 10 || (y === 9 && (x + Math.floor(elapsed * 2)) % 6 < 2)) color = palette.water;
+      if ((x * 3 + y * 5) % 19 === 0) color = "#c5b16b";
+    } else if (biome === "desert") {
+      color = (x * 3 + y * 7) % 5 === 0 ? palette.sand : palette.land;
+      if ((x + y) % 13 === 0) color = palette.accent;
+      if (y > 10 && x > 10 && x < 14) color = palette.water;
+    } else if (biome === "delta") {
+      color = (x % 5 === 0 || y % 4 === 0) ? palette.water : palette.grass;
+      if (y >= 10 && x % 3 !== 0) color = palette.sand;
+      if (y >= 14 - Math.min(7, Math.floor(elapsed / 15))) color = "#d1c9a0";
+    } else if (biome === "finale") {
+      if (x < 8) color = (x + y) % 4 === 0 ? "#55483b" : "#756044";
+      else if (x < 16) color = y < 5 ? "#b2c8ce" : "#718474";
       else if (y > 10) color = palette.water;
-      else color = (x + y) % 3 === 0 ? "#b19c71" : "#888268";
+      else color = (x + y) % 3 === 0 ? "#b19c71" : "#858267";
       if (x < 8 && (x * 5 + y * 7) % 9 === 0) color = "#3e503f";
     }
+
     ctx.fillStyle = color;
     ctx.fillRect(px, py, tile, tile);
     ctx.fillStyle = "#ffffff0b";
     ctx.fillRect(px, py, tile, 2);
     ctx.fillStyle = "#08130d1a";
     ctx.fillRect(px, py + tile - 2, tile, 2);
-    if ((x * 17 + y * 31 + level.id) % 13 === 0) {
-      ctx.fillStyle = level.id === 1 ? "#ead38b75" : "#d9d3b078";
-      ctx.fillRect(px + 7, py + 8, 3, 3);
-    }
-    if (level.id === 1 && y >= 11 && (x + y) % 3 === 0) {
-      ctx.fillStyle = "#b9dbe05a";
-      ctx.fillRect(px + 2, py + 12, 19, 2);
+    drawTileDetail(x, y, px, py, biome, palette);
+  }
+
+  function drawTileDetail(x, y, px, py, biome, palette) {
+    const seed = (x * 17 + y * 31 + level.id) % 13;
+    if (biome === "forest" && seed < 3) {
+      ctx.fillStyle = "#254734";
+      ctx.fillRect(px + 13, py + 8, 7, 18);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(px + 6, py + 3, 21, 14);
+      ctx.fillStyle = "#b4c37c";
+      ctx.fillRect(px + 11, py + 7, 4, 3);
+    } else if (biome === "coast" && y < 8 && seed === 0) {
+      ctx.fillStyle = "#75563e";
+      ctx.fillRect(px + 12, py + 15, 5, 13);
+      ctx.fillStyle = "#628b55";
+      ctx.fillRect(px + 4, py + 5, 21, 14);
+    } else if (biome === "glacier" && seed < 2) {
+      ctx.fillStyle = "#e9f4f1";
+      ctx.beginPath();
+      ctx.moveTo(px + 4, py + 27);
+      ctx.lineTo(px + 16, py + 5);
+      ctx.lineTo(px + 28, py + 27);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#9cc5cb";
+      ctx.fillRect(px + 14, py + 13, 4, 9);
+    } else if ((biome === "flood" || biome === "delta") && seed === 0) {
+      ctx.fillStyle = "#d9c985";
+      ctx.fillRect(px + 8, py + 6, 2, 20);
+      ctx.fillRect(px + 22, py + 8, 2, 18);
+    } else if ((biome === "savanna" || biome === "desert") && seed === 0) {
+      ctx.fillStyle = "#716248";
+      ctx.fillRect(px + 10, py + 17, 12, 8);
+      ctx.fillStyle = "#ccb06d";
+      ctx.fillRect(px + 13, py + 13, 5, 5);
     }
   }
 
   function drawWorldLabels() {
     ctx.save();
-    ctx.font = "500 12px monospace";
+    ctx.fillStyle = "#10251db8";
+    ctx.fillRect(0, 0, canvas.width, 31);
+    ctx.font = "600 12px ui-monospace, monospace";
     ctx.textAlign = "center";
+    ctx.fillStyle = "#f0f3e8";
+    ctx.fillText(`LEVEL ${level.id}  ·  ${level.place.toUpperCase()}  ·  ${level.title.toUpperCase()}`, 400, 20);
     if (level.id === 1) {
       ctx.fillStyle = "#f3e7c9";
-      ctx.fillText("BARANGAY", 400, 48);
+      ctx.fillText("BARANGAY", 400, 60);
       ctx.fillStyle = "#d9e7d4";
       ctx.fillText("STORM SHELTER", 624, 128);
       ctx.fillStyle = "#e9f1d8";
       ctx.fillText("FISHING VILLAGE", 164, 320);
-    } else {
+    } else if (level.id === 15) {
       ctx.fillStyle = "#fff2d6";
-      ctx.fillText("WESTERN FORESTS", 128, 34);
-      ctx.fillText("COLORADO", 400, 34);
-      ctx.fillText("MIAMI COAST", 672, 34);
+      ctx.fillText("WESTERN FORESTS", 128, 52);
+      ctx.fillText("COLORADO", 400, 52);
+      ctx.fillText("MIAMI COAST", 672, 52);
+    } else {
+      ctx.fillStyle = "#f4edd4";
+      ctx.fillText(level.crisis.toUpperCase(), 400, 52);
     }
     ctx.restore();
   }

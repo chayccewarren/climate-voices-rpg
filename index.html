@@ -26,7 +26,7 @@
           <canvas id="game" width="800" height="480" aria-label="Climate RPG game map"></canvas>
           <div id="overlay" class="overlay hidden" aria-live="polite"></div>
           <div id="map-toolbar" class="map-toolbar hidden">
-            <span>Click a numbered marker to enter a playable level. Levels 1 and 15 are playable now.</span>
+            <span>Click any numbered marker to enter that region.</span>
             <button id="map-back" class="quiet-button" type="button">Back</button>
           </div>
         </div>
@@ -57,8 +57,8 @@
           <h2>Choose a region</h2>
           <p class="map-instructions">Numbers show where each story takes place. Select a marker or a region below.</p>
           <div class="map-legend">
-            <span><i class="legend-dot playable"></i>Playable</span>
-            <span><i class="legend-dot planned"></i>Planned</span>
+            <span><i class="legend-dot playable"></i>Playable region</span>
+            <span>15 regions · one connected campaign</span>
           </div>
           <label for="map-level-select">Region</label>
           <select id="map-level-select"></select>
@@ -68,12 +68,9 @@
           <button id="map-play" class="primary-button" type="button">Play selected region</button>
         </section>
         <section class="card level-card">
-          <p class="eyebrow">Playable prototypes</p>
+          <p class="eyebrow">Campaign mission</p>
           <label for="level-select">Choose a region</label>
-          <select id="level-select">
-            <option value="1">01 · Philippines — Typhoon Alley</option>
-            <option value="15">15 · North America — Fire, Ice &amp; Rising Seas</option>
-          </select>
+          <select id="level-select"></select>
           <div id="finale-setup" class="finale-setup hidden">
             <label for="prior-wins">Earlier campaign wins (finale preview)</label>
             <select id="prior-wins">
@@ -103,6 +100,11 @@
             <strong id="timer">90</strong>
           </div>
           <div class="meter"><span id="timer-meter"></span></div>
+          <div id="hazard-meter-card" class="hazard-meter hidden">
+            <div class="stat-label"><span id="hazard-meter-label"></span><strong id="hazard-meter-value"></strong></div>
+            <div class="meter"><span id="hazard-meter"></span></div>
+          </div>
+          <p id="hazard-status" class="hazard-status"></p>
         </section>
 
         <section class="card state-card">

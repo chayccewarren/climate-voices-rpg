@@ -19,6 +19,95 @@
     { id: 15, place: "United States & Canada", title: "Fire, Ice & Rising Seas", coordinates: [-103, 39], timer: 120, theme: "Three connected fronts: Western wildfires, Colorado snow and burn-scar floods, and Miami's corroding coast.", hazard: "Wildfire smoke, flash floods, storm damage, and a compounding climate timer.", stewardship: "Cut firebreaks, open Red Cross shelters, retrofit Miami pilings, and shut down major fossil plants.", shortcut: "Ignore building inspections and keep coal plants running for extra speed.", tasks: ["Cut safe firebreaks in the Western forests", "Open emergency shelters in Colorado", "Retrofit Miami's coastal foundations", "Shut down major fossil-fuel plants"], map: "finale" }
   ];
 
+  const missionPlans = {
+    1: [
+      { task: "Replant the mangrove coast", action: "BUILD", npc: "Lina, a local fisher", label: "MANGROVES", effect: "mangroves", response: "The mangroves are taking root. Their tangled roots will soften waves and shelter marine life." },
+      { task: "Evacuate the barangay to the storm shelter", action: "ACT", npc: "Tomas, a barangay volunteer", label: "SHELTER", effect: "shelter", response: "Families are safe in the storm shelter. The village chose to protect everyone, not just the resort." }
+    ],
+    2: [
+      { task: "Install solar-powered lake flood sensors", action: "BUILD", npc: "Tenzin, a mountain technician", label: "SENSORS", effect: "sensors", response: "The sensors are online, giving the valley time to respond to a rising lake." },
+      { task: "Dig a controlled drainage channel", action: "BUILD", npc: "Maya, a local engineer", label: "DRAIN", effect: "drainage", response: "A safe channel is guiding meltwater away from homes and farms." },
+      { task: "Guide yak herders to the high ridge", action: "ACT", npc: "Pema, a yak herder", label: "RIDGE", effect: "evacuation", response: "Families and herds have reached higher ground together." }
+    ],
+    3: [
+      { task: "Raise community cooling canopies", action: "BUILD", npc: "Ari, a community health worker", label: "SHADE", effect: "shade", response: "The cooling canopy gives neighbors a place to rest out of the heat." },
+      { task: "Distribute clean-water filter kits", action: "ACT", npc: "Deng, a water organizer", label: "FILTERS", effect: "water", response: "Clean water is reaching more households, not just a privileged few." },
+      { task: "Restore the natural wetland buffer", action: "BUILD", npc: "Nyandeng, a local farmer", label: "WETLAND", effect: "wetland", response: "Wetlands are holding floodwater and supporting local livelihoods." }
+    ],
+    4: [
+      { task: "Block illegal peatland drainage canals", action: "BUILD", npc: "Sari, a village ranger", label: "BLOCK", effect: "canals", response: "The drainage is blocked; water can return to the carbon-rich peat." },
+      { task: "Re-wet the peatland firebreak", action: "BUILD", npc: "Rafi, a fire crew lead", label: "RE-WET", effect: "rewet", response: "The damp peat is harder to ignite and helps slow the fire's spread." },
+      { task: "Give protective masks to nearby families", action: "ACT", npc: "Ayu, a clinic volunteer", label: "MASKS", effect: "masks", response: "Families have masks and clear guidance to reduce smoke exposure." }
+    ],
+    5: [
+      { task: "Clear silt from the irrigation canal", action: "BUILD", npc: "Amina, a rice farmer", label: "CANAL", effect: "canal", response: "The canal is flowing again, carrying water where farms need it." },
+      { task: "Rescue stranded families by boat", action: "ACT", npc: "Bilal, a boat captain", label: "RESCUE", effect: "rescue", response: "The rescue boat has brought families to higher, safer ground." },
+      { task: "Raise and secure the community grain store", action: "BUILD", npc: "Sadia, a food-bank organizer", label: "GRAIN", effect: "grain", response: "The grain store is protected from floodwater, helping the community prepare." }
+    ],
+    6: [
+      { task: "Power a shared solar aquifer pump", action: "BUILD", npc: "Hawa, a water engineer", label: "AQUIFER", effect: "aquifer", response: "The solar pump is running, drawing water for the whole community." },
+      { task: "Distribute drought-hardy sorghum seeds", action: "ACT", npc: "Abdi, a cooperative farmer", label: "SEEDS", effect: "seeds", response: "Farmers have resilient seed varieties for the next growing season." },
+      { task: "Open a cooperative food bank", action: "ACT", npc: "Fadumo, a neighborhood organizer", label: "FOOD BANK", effect: "foodbank", response: "The food bank is open and neighbors are sharing supplies." }
+    ],
+    7: [
+      { task: "Plant drought-tolerant saxaul windbreaks", action: "BUILD", npc: "Farid, a local grower", label: "TREES", effect: "windbreak", response: "Young saxaul trees will slow the wind and help hold the soil." },
+      { task: "Build stone check-dams to trap snowmelt", action: "BUILD", npc: "Laila, a watershed steward", label: "CHECK-DAM", effect: "checkdam", response: "The check-dams slow runoff and help water soak into the valley." },
+      { task: "Organize neighbors to protect topsoil", action: "ACT", npc: "Nasir, a village teacher", label: "TOPSOIL", effect: "topsoil", response: "Neighbors are protecting the thin soil that keeps their farms productive." }
+    ],
+    8: [
+      { task: "Build an elevated flood-proof granary", action: "BUILD", npc: "Mariam, a grain keeper", label: "GRANARY", effect: "granary", response: "Food stores are above the flood line and ready for the dry season too." },
+      { task: "Dig an underground rainwater cistern", action: "BUILD", npc: "Ousmane, a well builder", label: "CISTERN", effect: "cistern", response: "The cistern is ready to collect rain for the next dry spell." },
+      { task: "Plan a safe route between high and dry ground", action: "ACT", npc: "Amina, a local guide", label: "SAFE ROUTE", effect: "route", response: "The community has a clear route to higher ground as the weather shifts." }
+    ],
+    9: [
+      { task: "Mediate a fair water-sharing agreement", action: "ACT", npc: "Salma, a village mediator", label: "TREATY", effect: "treaty", response: "Both villages agreed to share water fairly and keep talking." },
+      { task: "Repair the community fog-harvesting nets", action: "BUILD", npc: "Yusuf, a terrace farmer", label: "FOG NETS", effect: "fognets", response: "The repaired nets are catching droplets for the community." },
+      { task: "Restore a shared village water point", action: "BUILD", npc: "Rasha, a local water steward", label: "WELL", effect: "well", response: "The shared water point is working, with a plan for fair access." }
+    ],
+    10: [
+      { task: "Plant salt-tolerant rice with local farmers", action: "ACT", npc: "Shila, a rice grower", label: "RICE", effect: "rice", response: "Farmers are tending rice varieties suited to brackish conditions." },
+      { task: "Raise a community earthen embankment", action: "BUILD", npc: "Rahim, an embankment steward", label: "BANK", effect: "embankment", response: "The embankment is reinforced while leaving space for the river to flow." },
+      { task: "Set up a shared rainwater purification unit", action: "BUILD", npc: "Mita, a clean-water technician", label: "WATER", effect: "purifier", response: "The unit is providing fresh rainwater without excluding rural families." }
+    ],
+    11: [
+      { task: "Install a water-saving drip-irrigation line", action: "BUILD", npc: "Omar, a farmer", label: "DRIP LINE", effect: "drip", response: "The drip line is delivering water directly to crops with less waste." },
+      { task: "Restore soil health with local compost", action: "BUILD", npc: "Rima, a soil scientist", label: "SOIL", effect: "soil", response: "Healthy organic matter is returning to the field." },
+      { task: "Organize a farmer-run seed and food cooperative", action: "ACT", npc: "Khaled, a cooperative organizer", label: "CO-OP", effect: "cooperative", response: "Farmers are sharing seed, knowledge, and support through their cooperative." }
+    ],
+    12: [
+      { task: "Plant native trees on the bare slope", action: "BUILD", npc: "Amani, a forest steward", label: "NATIVE TREES", effect: "nativeTrees", response: "Native roots are beginning to anchor the slope." },
+      { task: "Clear a safe evacuation trail with residents", action: "ACT", npc: "Jean, a neighborhood guide", label: "TRAIL", effect: "trail", response: "Residents have marked an evacuation trail together." },
+      { task: "Stabilize the hillside with living barriers", action: "BUILD", npc: "Mado, a local engineer", label: "SLOPE", effect: "slope", response: "Living barriers help slow runoff without cutting more forest." }
+    ],
+    13: [
+      { task: "Reinforce community roofs before landfall", action: "BUILD", npc: "Celia, a builder", label: "ROOFS", effect: "roofs", response: "Roofs across the neighborhood are secured, not only the port." },
+      { task: "Anchor fishing boats in a protected cove", action: "ACT", npc: "André, a fisher", label: "FLEET", effect: "fleet", response: "Fishing boats are anchored safely in the protected cove." },
+      { task: "Secure exposed power lines and open a shelter", action: "BUILD", npc: "Jules, a power-line worker", label: "POWER", effect: "powerlines", response: "The most exposed lines are secured and a community shelter is ready." }
+    ],
+    14: [
+      { task: "Restore oyster reefs along the shore", action: "BUILD", npc: "Binta, a shellfish harvester", label: "REEFS", effect: "reefs", response: "Oyster reefs are returning as living buffers for the coastline." },
+      { task: "Replant coastal wetland and mangrove seedlings", action: "BUILD", npc: "Iara, a community ecologist", label: "WETLAND", effect: "wetlands", response: "Wetland seedlings can help absorb wave energy and shelter wildlife." },
+      { task: "Adjust planting calendars with local farmers", action: "ACT", npc: "Mansu, a rice farmer", label: "CALENDAR", effect: "calendar", response: "Farmers have a shared planting calendar that reflects changing rains." }
+    ],
+    15: [
+      { task: "Cut safe firebreaks in the Western forests", action: "BUILD", npc: "Rae, a forest crew leader", label: "FIREBREAK", effect: "firebreak", response: "The firebreak is clear. Crews and wildlife now have a safer corridor away from advancing flames." },
+      { task: "Open emergency shelters in Colorado", action: "ACT", npc: "Jordan, a Colorado volunteer", label: "SHELTER", effect: "shelter", response: "The Colorado shelter is open. Neighbors have a warm, safe place while snow and flood warnings pass." },
+      { task: "Retrofit Miami's coastal foundations", action: "BUILD", npc: "Dr. Alvarez, a coastal engineer", label: "MIAMI", effect: "barrier", response: "The coastal foundations are reinforced. A nature-based barrier will absorb waves and protect the shoreline." },
+      { task: "Shut down major fossil-fuel plants", action: "ACT", npc: "Nia, an energy organizer", label: "CLEAN POWER", effect: "cleanPower", response: "The fossil-fuel plants are offline. Cleaner power slows the warming pressure on every region." }
+    ]
+  };
+
+  const hazardTypes = {
+    1: "wind", 2: "icefall", 3: "heat", 4: "fire", 5: "flood",
+    6: "dust", 7: "sandstorm", 8: "whiplash", 9: "conflict", 10: "saltwater",
+    11: "food", 12: "landslide", 13: "hurricane", 14: "erosion", 15: "compound"
+  };
+
+  for (const level of levels) {
+    level.missions = missionPlans[level.id];
+    level.hazardType = hazardTypes[level.id];
+  }
+
   const researchNotes = {
     1: ["Tropical storms & cyclones", "Recurring cyclones threaten coastal homes, livelihoods, and local infrastructure."],
     2: ["Glacier collapse & floods", "Rapid glacier melt can destabilize mountain lakes and raise the risk of destructive floods for nearby villages."],
