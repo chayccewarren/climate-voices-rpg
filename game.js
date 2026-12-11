@@ -88,6 +88,7 @@
     mapToolbar.classList.add("hidden");
     layout.classList.remove("map-mode");
     sidebar.classList.remove("map-mode");
+    canvas.setAttribute("aria-label", `Level ${level.id} gameplay map: ${level.place}`);
     const opening = id === 1
       ? [
           { speaker: "Mother Nature", text: "Grandma Nature is coming home to check on me. The storm is already gathering over this coastal barangay." },
@@ -133,7 +134,7 @@
   }
 
   function useCommand(command) {
-    if (ended) return;
+    if (mode !== "playing" || ended) return;
     const station = currentStation && !currentStation.done ? currentStation : activeStation();
     if (command === "SHORTCUT") {
       takeShortcut();
@@ -353,7 +354,8 @@
       ? "Playable prototype"
       : "Mapped campaign region · gameplay not built yet";
     mapPlayButton.disabled = !playable;
-    mapPlayButton.textContent = playable ? "Play selected region" : "Not playable in this prototype";
+    mapPlayButton.textContent = playable ? `Enter Level ${selected.id}` : "Planned region — not playable yet";
+    canvas.setAttribute("aria-label", `World map. Level ${selected.id}, ${selected.place} selected.`);
     drawWorldMap();
   }
 
@@ -609,9 +611,16 @@
     for (const entry of LevelRegistry) {
       const point = mapMarkerPoint(entry);
       const selected = entry.id === selectedMapLevel;
+      const playable = entry.id === 1 || entry.id === 15;
+      if (selected) {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = "#f5cf7224";
+        ctx.fill();
+      }
       ctx.beginPath();
       ctx.arc(point.x, point.y, selected ? 13 : 10, 0, Math.PI * 2);
-      ctx.fillStyle = selected ? "#f5cf72" : (entry.id === 1 || entry.id === 15 ? "#9de0a8" : "#e4ece0");
+      ctx.fillStyle = selected ? "#f5cf72" : (playable ? "#9de0a8" : "#d5d9c8");
       ctx.fill();
       ctx.lineWidth = selected ? 3 : 1;
       ctx.strokeStyle = selected ? "#fff3c9" : "#173027";
@@ -621,6 +630,26 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(entry.id), point.x, point.y + .5);
+    }
+    const selectedEntry = byId(selectedMapLevel);
+    if (selectedEntry) {
+      const point = mapMarkerPoint(selectedEntry);
+      const label = `${String(selectedEntry.id).padStart(2, "0")} · ${selectedEntry.place}`;
+      ctx.font = "600 12px system-ui, sans-serif";
+      const width = ctx.measureText(label).width + 18;
+      const labelX = Math.max(8, Math.min(canvas.width - width - 8, point.x + 17));
+      const labelY = Math.max(32, Math.min(canvas.height - 18, point.y - 20));
+      ctx.fillStyle = "#10251fee";
+      ctx.strokeStyle = "#f5cf72";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(labelX, labelY - 14, width, 25, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f0f5e9";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, labelX + 9, labelY - 1);
     }
     ctx.textAlign = "start";
     ctx.textBaseline = "alphabetic";
@@ -641,7 +670,12 @@
         distance = currentDistance;
       }
     }
-    if (nearest) updateMapSelection(nearest.id);
+    if (nearest) {
+      updateMapSelection(nearest.id);
+      if (nearest.id === 1 || nearest.id === 15) {
+        loadLevel(nearest.id, nearest.id === 15 && mapReturnMode === "menu");
+      }
+    }
   }
 
   function paletteFor(currentLevel, progress) {

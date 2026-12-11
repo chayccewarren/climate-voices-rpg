@@ -26,7 +26,7 @@
           <canvas id="game" width="800" height="480" aria-label="Climate RPG game map"></canvas>
           <div id="overlay" class="overlay hidden" aria-live="polite"></div>
           <div id="map-toolbar" class="map-toolbar hidden">
-            <span>Click a numbered marker or choose a region at right.</span>
+            <span>Click a numbered marker to enter a playable level. Levels 1 and 15 are playable now.</span>
             <button id="map-back" class="quiet-button" type="button">Back</button>
           </div>
         </div>
@@ -56,6 +56,10 @@
           <p class="eyebrow">Campaign map</p>
           <h2>Choose a region</h2>
           <p class="map-instructions">Numbers show where each story takes place. Select a marker or a region below.</p>
+          <div class="map-legend">
+            <span><i class="legend-dot playable"></i>Playable</span>
+            <span><i class="legend-dot planned"></i>Planned</span>
+          </div>
           <label for="map-level-select">Region</label>
           <select id="map-level-select"></select>
           <h3 id="map-level-title"></h3>
