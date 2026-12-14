@@ -15,7 +15,7 @@
       </div>
       <div class="header-actions">
         <button id="hud-toggle" class="quiet-button" type="button" aria-label="Show game interface" aria-expanded="false" title="Show or hide the game interface">HUD</button>
-        <button id="view-toggle" class="quiet-button" type="button" aria-label="Turn isometric 3D view off" aria-pressed="true" title="Toggle isometric 3D view">3D ON</button>
+        <button id="view-toggle" class="quiet-button" type="button" aria-label="Change camera from first-person view to isometric view" aria-pressed="true" title="Cycle first-person, isometric, and top-down views">FPS</button>
         <button id="world-map-button" class="quiet-button" type="button">World map</button>
         <button id="pause-button" class="quiet-button" type="button">Pause</button>
         <button id="restart" class="quiet-button" type="button">New run</button>
@@ -33,13 +33,13 @@
           </div>
         </div>
         <div class="controls-hint">
-          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> move</span>
+          <span id="movement-help"><kbd>WASD</kbd> move · <kbd>←→</kbd> look</span>
           <span>Avoid marked regional obstacles</span>
           <span><kbd>E</kbd> interact</span>
           <span><kbd>Enter</kbd> advance dialogue</span>
           <span><kbd>1–4</kbd> choose action</span>
           <span><kbd>H</kbd> toggle UI</span>
-          <span><kbd>V</kbd> toggle 3D</span>
+          <span><kbd>V</kbd> change view</span>
         </div>
         <section class="dialogue" aria-live="polite">
           <div class="dialogue-heading">

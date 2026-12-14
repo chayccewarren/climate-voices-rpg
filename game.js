@@ -66,7 +66,8 @@
   let secondsLeft = 90;
   let elapsed = 0;
   let mode = "menu";
-  let isometricView = true;
+  let viewMode = "fps";
+  let pulseUntil = 0;
   let mapReturnMode = "menu";
   let selectedMapLevel = 1;
   let currentStation = null;
@@ -142,7 +143,40 @@
     levelSelect.value = String(id);
     finaleSetup.classList.toggle("hidden", id !== 15);
     stations = stationsForLevel(level);
-    player = { x: 400, y: 350, speed: 150 };
+    player = { x: 400, y: 350, speed: 150, angle: -Math.PI / 2 };
+    const firstStation = stations[0];
+    if (firstStation) {
+      player.angle = Math.atan2(firstStation.y * tile + tile / 2 - player.y, firstStation.x * tile + tile / 2 - player.x);
+      let targetX = firstStation.x * tile + tile / 2;
+      let targetY = firstStation.y * tile + tile / 2;
+      let targetDistance = Math.hypot(targetX - player.x, targetY - player.y);
+      if (castRay(player.angle).distance + tile * .4 < targetDistance) {
+        let bestSpawn = null;
+        let bestScore = Infinity;
+        for (let y = 160; y <= 416; y += 32) {
+          for (let x = 160; x <= 640; x += 32) {
+            if (blockedByObstacle(x, y)) continue;
+            const dx = targetX - x;
+            const dy = targetY - y;
+            const distance = Math.hypot(dx, dy);
+            const angle = Math.atan2(dy, dx);
+            player.x = x;
+            player.y = y;
+            const clearPath = castRay(angle).distance + tile * .4 >= distance;
+            const score = Math.hypot(x - 400, y - 350) + distance * .08;
+            if (clearPath && score < bestScore) {
+              bestSpawn = { x, y, angle };
+              bestScore = score;
+            }
+          }
+        }
+        if (bestSpawn) Object.assign(player, bestSpawn);
+        else {
+          player.x = 400;
+          player.y = 350;
+        }
+      }
+    }
     secondsLeft = level.timer * gameState.timerMultiplier();
     elapsed = 0;
     lastWind = 0;
@@ -202,10 +236,37 @@
     return nearestDistance <= 76 ? nearest : null;
   }
 
+  function stationInSight() {
+    if (!level || ended || viewMode !== "fps") return null;
+    const directionX = Math.cos(player.angle);
+    const directionY = Math.sin(player.angle);
+    const wall = castRay(player.angle);
+    let nearest = null;
+    let nearestDepth = Infinity;
+    for (const station of stations) {
+      if (station.done) continue;
+      const dx = station.x * tile + tile / 2 - player.x;
+      const dy = station.y * tile + tile / 2 - player.y;
+      const depth = dx * directionX + dy * directionY;
+      const lateral = Math.abs(-dx * directionY + dy * directionX);
+      if (depth < 20 || depth > tile * 12 || lateral > Math.max(12, depth * .1)) continue;
+      if (wall.distance + tile * .4 < depth || depth >= nearestDepth) continue;
+      nearest = station;
+      nearestDepth = depth;
+    }
+    return nearest;
+  }
+
+  function focusedStation() {
+    return stationInSight() || activeStation();
+  }
+
   function interact() {
-    const station = activeStation();
+    const station = focusedStation();
     if (!station) {
-      setDialogue(lines("Mother Nature", "Move close to a marked location. Press E there to hear from someone in the community."));
+      setDialogue(lines("Mother Nature", viewMode === "fps"
+        ? "Aim at a marked community beacon and press E, or click it with the restoration sprayer."
+        : "Move close to a marked location. Press E there to hear from someone in the community."));
       return;
     }
     currentStation = station;
@@ -217,7 +278,7 @@
 
   function useCommand(command) {
     if (mode !== "playing" || ended) return;
-    const station = activeStation();
+    const station = focusedStation();
     if (command === "SHORTCUT") {
       takeShortcut();
       return;
@@ -507,10 +568,12 @@
       item.classList.toggle("done", station.done);
       objectiveList.append(item);
     }
-    const nearby = activeStation();
+    const nearby = focusedStation();
     document.getElementById("nearby-hint").textContent = nearby
-      ? `${nearby.npc} is nearby. E to talk · ${nearby.action} to ${nearby.task.toLowerCase()}.`
-      : "Move near a marked place and press E. TALK reveals what the community needs.";
+      ? `${nearby.npc} ${viewMode === "fps" ? "is in your sights" : "is nearby"}. E to talk · ${nearby.action} to ${nearby.task.toLowerCase()}.`
+      : viewMode === "fps"
+        ? "Aim at a glowing community beacon. Press E or click to connect."
+        : "Move near a marked place and press E. TALK reveals what the community needs.";
     renderDialogue();
   }
 
@@ -566,7 +629,8 @@
     }
     if (mode !== "playing") return;
     if (key === "v") {
-      setIsometricView(!isometricView);
+      const modes = ["fps", "isometric", "topdown"];
+      setViewMode(modes[(modes.indexOf(viewMode) + 1) % modes.length]);
       return;
     }
     if (key === "h") {
@@ -621,14 +685,25 @@
     hudToggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} game interface`);
   }
 
-  function setIsometricView(enabled) {
-    isometricView = enabled;
-    viewToggle.textContent = `3D ${enabled ? "ON" : "OFF"}`;
-    viewToggle.setAttribute("aria-pressed", String(enabled));
-    viewToggle.setAttribute("aria-label", `Turn isometric 3D view ${enabled ? "off" : "on"}`);
+  function setViewMode(nextMode) {
+    viewMode = nextMode;
+    const labels = {
+      fps: ["FPS", "Change camera from first-person view to isometric view"],
+      isometric: ["ISO", "Change camera from isometric view to top-down view"],
+      topdown: ["2D", "Change camera from top-down view to first-person view"]
+    };
+    viewToggle.textContent = labels[viewMode][0];
+    viewToggle.setAttribute("aria-pressed", String(viewMode === "fps"));
+    viewToggle.setAttribute("aria-label", labels[viewMode][1]);
+    document.getElementById("movement-help").innerHTML = viewMode === "fps"
+      ? "<kbd>WASD</kbd> move · <kbd>←→</kbd> look"
+      : "<kbd>WASD</kbd> / <kbd>↑↓←→</kbd> move";
   }
 
-  viewToggle.addEventListener("click", () => setIsometricView(!isometricView));
+  viewToggle.addEventListener("click", () => {
+    const modes = ["fps", "isometric", "topdown"];
+    setViewMode(modes[(modes.indexOf(viewMode) + 1) % modes.length]);
+  });
 
   window.addEventListener("keydown", (event) => {
     keyDown(event);
@@ -639,7 +714,10 @@
   document.querySelectorAll("[data-command]").forEach((button) => {
     button.addEventListener("click", () => useCommand(button.dataset.command));
   });
-  canvas.addEventListener("click", selectMapMarker);
+  canvas.addEventListener("click", (event) => {
+    if (mode === "map") selectMapMarker(event);
+    else if (mode === "playing" && viewMode === "fps" && !ended) fireRestorationPulse();
+  });
   mapLevelSelect.addEventListener("change", () => updateMapSelection(mapLevelSelect.value));
   mapPlayButton.addEventListener("click", () => {
     loadLevel(selectedMapLevel, selectedMapLevel === 15 && mapReturnMode === "menu");
@@ -677,21 +755,39 @@
       if (!objectivesComplete) secondsLeft -= delta;
       let dx = 0;
       let dy = 0;
-      if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
-      if (keys.has("arrowright") || keys.has("d")) dx += 1;
-      if (keys.has("arrowup") || keys.has("w")) dy -= 1;
-      if (keys.has("arrowdown") || keys.has("s")) dy += 1;
-      if (elapsed < scrambledUntil) {
-        dx *= -1;
-        dy *= -1;
-      }
-      const magnitude = Math.hypot(dx, dy) || 1;
       let speed = player.speed;
       if ((level.hazardType === "heat" && heat > 75) || (level.hazardType === "whiplash" && elapsed < level.timer / 2 && heat > 75)) speed *= .72;
       if (level.hazardType === "conflict" && !stations.some((station) => station.effect === "treaty" && station.done)
         && Math.hypot(player.x - 400, player.y - 224) < 70) speed *= .5;
-      const moveX = dx / magnitude * speed * delta;
-      const moveY = dy / magnitude * speed * delta;
+      if (viewMode === "fps") {
+        const turn = Number(keys.has("arrowright")) - Number(keys.has("arrowleft"));
+        player.angle = (player.angle + turn * 2.25 * delta) % (Math.PI * 2);
+        let forward = Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"));
+        let strafe = Number(keys.has("d")) - Number(keys.has("a"));
+        if (elapsed < scrambledUntil) {
+          forward *= -1;
+          strafe *= -1;
+        }
+        const magnitude = Math.hypot(forward, strafe) || 1;
+        forward /= magnitude;
+        strafe /= magnitude;
+        dx = (Math.cos(player.angle) * forward - Math.sin(player.angle) * strafe) * speed * delta;
+        dy = (Math.sin(player.angle) * forward + Math.cos(player.angle) * strafe) * speed * delta;
+      } else {
+        if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
+        if (keys.has("arrowright") || keys.has("d")) dx += 1;
+        if (keys.has("arrowup") || keys.has("w")) dy -= 1;
+        if (keys.has("arrowdown") || keys.has("s")) dy += 1;
+        if (elapsed < scrambledUntil) {
+          dx *= -1;
+          dy *= -1;
+        }
+        const magnitude = Math.hypot(dx, dy) || 1;
+        dx = dx / magnitude * speed * delta;
+        dy = dy / magnitude * speed * delta;
+      }
+      const moveX = dx;
+      const moveY = dy;
       movePlayerBy(moveX, moveY);
       if (level.hazardType === "erosion") {
         erosionSteps = Math.min(5, Math.floor(elapsed / 15));
@@ -1038,8 +1134,13 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#091513";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (viewMode === "fps") {
+      drawFirstPerson(palette, progress);
+      drawWorldLabels();
+      return;
+    }
     ctx.save();
-    if (isometricView) {
+    if (viewMode === "isometric") {
       ctx.setTransform(.6, .3, -.6, .3, 300, 20);
       drawIsometricPlatform();
     }
@@ -1051,14 +1152,271 @@
     if (level.id === 15) drawClimateEffects(progress);
     if (level.id === 1) drawStorm(progress);
     drawRegionalHazards(progress);
-    if (!isometricView) {
+    if (viewMode === "topdown") {
       drawObstacles();
       for (const station of stations) drawStation(station);
       drawPlayer();
     }
     ctx.restore();
-    if (isometricView) drawIsometricEntities();
+    if (viewMode === "isometric") drawIsometricEntities();
     drawWorldLabels();
+  }
+
+  function castRay(angle) {
+    const rayX = Math.cos(angle);
+    const rayY = Math.sin(angle);
+    let mapX = Math.floor(player.x / tile);
+    let mapY = Math.floor(player.y / tile);
+    const deltaX = Math.abs(1 / (rayX || 1e-12));
+    const deltaY = Math.abs(1 / (rayY || 1e-12));
+    const stepX = rayX < 0 ? -1 : 1;
+    const stepY = rayY < 0 ? -1 : 1;
+    let sideX = rayX < 0 ? (player.x / tile - mapX) * deltaX : (mapX + 1 - player.x / tile) * deltaX;
+    let sideY = rayY < 0 ? (player.y / tile - mapY) * deltaY : (mapY + 1 - player.y / tile) * deltaY;
+    let side = 0;
+    let distance = 0;
+    let obstacle = null;
+    for (let steps = 0; steps < 40; steps += 1) {
+      if (sideX < sideY) {
+        mapX += stepX;
+        distance = sideX;
+        sideX += deltaX;
+        side = 0;
+      } else {
+        mapY += stepY;
+        distance = sideY;
+        sideY += deltaY;
+        side = 1;
+      }
+      if (mapX < 0 || mapX >= 25 || mapY < 0 || mapY >= 15) break;
+      obstacle = level.obstacles.find((item) => item.x === mapX && item.y === mapY) || null;
+      if (obstacle) break;
+    }
+    return { distance: Math.max(1, distance * tile), side, obstacle };
+  }
+
+  function shadeColor(color, brightness) {
+    const value = Number.parseInt(color.slice(1), 16);
+    const red = Math.round(((value >> 16) & 255) * brightness);
+    const green = Math.round(((value >> 8) & 255) * brightness);
+    const blue = Math.round((value & 255) * brightness);
+    return `rgb(${red}, ${green}, ${blue})`;
+  }
+
+  function drawFirstPerson(palette, progress) {
+    const horizon = 198;
+    const projection = canvas.width / 2;
+    const columns = 400;
+    const columnWidth = canvas.width / columns;
+    const depthBuffer = new Float32Array(columns);
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, "#20394b");
+    sky.addColorStop(1, "#b2b18a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, horizon);
+    ctx.fillStyle = "#d4c987";
+    ctx.globalAlpha = .12;
+    for (let i = 0; i < 7; i += 1) {
+      const x = (i * 149 + level.id * 31) % canvas.width;
+      ctx.fillRect(x, 62 + i % 3 * 20, 72, 2);
+    }
+    ctx.globalAlpha = 1;
+    const ground = ctx.createLinearGradient(0, horizon, 0, canvas.height);
+    ground.addColorStop(0, palette.land || "#66754f");
+    ground.addColorStop(1, "#17271f");
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, horizon, canvas.width, canvas.height - horizon);
+    for (let row = horizon + 4; row < canvas.height; row += 4) {
+      const distance = projection * 24 / (row - horizon);
+      for (let x = 0; x < canvas.width; x += 8) {
+        const camera = 2 * x / canvas.width - 1;
+        const angle = player.angle + Math.atan(camera * .72);
+        const worldX = player.x + Math.cos(angle) * distance;
+        const worldY = player.y + Math.sin(angle) * distance;
+        const cellX = Math.floor(worldX / tile);
+        const cellY = Math.floor(worldY / tile);
+        if (cellX < 0 || cellX >= 25 || cellY < 0 || cellY >= 15) continue;
+        const variation = (cellX * 17 + cellY * 31 + level.id) % 9;
+        const base = variation === 0 ? palette.grass : variation === 1 ? palette.sand : palette.land;
+        const shade = Math.max(.28, 1 - distance / 1050);
+        ctx.fillStyle = shadeColor(base, shade);
+        ctx.fillRect(x, row, 8, 4);
+      }
+    }
+
+    for (let column = 0; column < columns; column += 1) {
+      const camera = 2 * column / columns - 1;
+      const angle = player.angle + Math.atan(camera * .72);
+      const hit = castRay(angle);
+      const correctedDistance = Math.max(1, hit.distance * Math.cos(angle - player.angle));
+      depthBuffer[column] = correctedDistance;
+      const wallHeight = Math.min(canvas.height * 1.5, tile * projection / correctedDistance);
+      const top = horizon - wallHeight / 2;
+      let base = hit.obstacle ? obstacleLooks[hit.obstacle.type][0] : palette.accent || "#718260";
+      if (hit.distance > 720) base = "#3e5043";
+      const brightness = Math.max(.25, 1 - correctedDistance / 850) * (hit.side ? .72 : 1);
+      ctx.fillStyle = shadeColor(base, brightness);
+      ctx.fillRect(column * columnWidth, top, columnWidth + 1, wallHeight);
+      if (hit.obstacle) {
+        ctx.fillStyle = shadeColor(obstacleLooks[hit.obstacle.type][1], Math.max(.3, brightness));
+        if (column % 7 === 0) ctx.fillRect(column * columnWidth, top + wallHeight * .42, columnWidth + 1, Math.max(2, wallHeight * .035));
+      } else if (column % 16 === 0) {
+        ctx.fillStyle = `rgba(230, 226, 190, ${.06 * brightness})`;
+        ctx.fillRect(column * columnWidth, top, columnWidth + 1, wallHeight);
+      }
+    }
+
+    drawFirstPersonEntities(depthBuffer, projection, horizon, columns);
+    if (level.id === 1 || level.hazardType === "wind" || level.hazardType === "sandstorm") {
+      ctx.fillStyle = `rgba(204, 218, 198, ${.04 + Math.sin(elapsed * 4) * .025})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    if (level.hazardType === "flood" && elapsed % 6 > 3) {
+      ctx.fillStyle = "rgba(57, 130, 155, .08)";
+      ctx.fillRect(0, horizon + 65, canvas.width, canvas.height - horizon - 65);
+    }
+    drawFirstPersonOverlay();
+  }
+
+  function drawFirstPersonEntities(depthBuffer, projection, horizon, columns) {
+    const entities = [
+      ...level.obstacles.map((obstacle) => ({
+        type: "obstacle", obstacle,
+        x: obstacle.x * tile + tile / 2,
+        y: obstacle.y * tile + tile / 2
+      })),
+      ...stations.map((station) => ({
+        type: "station", station,
+        x: station.x * tile + tile / 2,
+        y: station.y * tile + tile / 2
+      })),
+      ...fireTiles.map((spot) => ({
+        type: "fire", x: spot.x * tile + tile / 2, y: spot.y * tile + tile / 2
+      }))
+    ];
+    entities.sort((a, b) => {
+      return Math.hypot(b.x - player.x, b.y - player.y) - Math.hypot(a.x - player.x, a.y - player.y);
+    });
+    for (const entity of entities) {
+      const dx = entity.x - player.x;
+      const dy = entity.y - player.y;
+      const depth = dx * Math.cos(player.angle) + dy * Math.sin(player.angle);
+      if (depth < 18 || depth > tile * 12) continue;
+      const lateral = -dx * Math.sin(player.angle) + dy * Math.cos(player.angle);
+      const screenX = canvas.width / 2 + lateral * projection / depth;
+      const size = Math.min(190, tile * projection / depth);
+      const column = Math.max(0, Math.min(columns - 1, Math.floor(screenX / canvas.width * columns)));
+      if (depthBuffer[column] + tile * .35 < depth) continue;
+      const groundY = horizon + projection * 30 / depth;
+      if (entity.type === "station") {
+        const station = entity.station;
+        ctx.save();
+        ctx.globalAlpha = station.done ? .48 : 1;
+        ctx.fillStyle = station.done ? "#8de3a2" : "#f4d276";
+        ctx.beginPath();
+        ctx.ellipse(screenX, groundY - size * .1, size * .28, size * .12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = station.done ? "#327554" : "#f2cb68";
+        ctx.fillRect(screenX - size * .035, groundY - size * .72, Math.max(2, size * .07), size * .62);
+        ctx.beginPath();
+        ctx.arc(screenX, groundY - size * .75, Math.max(3, size * .14), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#273021";
+        ctx.font = `bold ${Math.max(7, Math.min(14, size * .16))}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(station.done ? "✓" : station.label, screenX, groundY - size * .75);
+        if (size > 14 && !station.done) {
+          ctx.font = `600 ${Math.max(7, Math.min(11, size * .11))}px ui-monospace, monospace`;
+          const label = station.npc.toUpperCase();
+          const width = Math.min(160, ctx.measureText(label).width + 12);
+          ctx.fillStyle = "#10251de8";
+          ctx.fillRect(screenX - width / 2, groundY - size * 1.08, width, 15);
+          ctx.fillStyle = "#fff4d4";
+          ctx.fillText(label, screenX, groundY - size * 1.08 + 8);
+        }
+        ctx.restore();
+      } else if (entity.type === "fire") {
+        ctx.save();
+        ctx.fillStyle = "#e45d2d";
+        ctx.beginPath();
+        ctx.ellipse(screenX, groundY - size * .18, size * .2, size * .3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffc45a";
+        ctx.beginPath();
+        ctx.ellipse(screenX, groundY - size * .19, size * .1, size * .2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (size > 28) {
+        const [fill, highlight, label] = obstacleLooks[entity.obstacle.type];
+        ctx.fillStyle = fill;
+        ctx.fillRect(screenX - size * .28, groundY - size * .48, size * .56, size * .45);
+        ctx.strokeStyle = highlight;
+        ctx.lineWidth = Math.max(1, size * .025);
+        ctx.strokeRect(screenX - size * .28, groundY - size * .48, size * .56, size * .45);
+        ctx.fillStyle = "#f4edd4";
+        ctx.font = `bold ${Math.max(7, Math.min(12, size * .1))}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(label, screenX, groundY - size * .27);
+      }
+    }
+  }
+
+  function drawFirstPersonOverlay() {
+    const focused = stationInSight();
+    ctx.save();
+    ctx.strokeStyle = focused ? "#ffe594" : "#e7f2dc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(391, 240);
+    ctx.lineTo(397, 240);
+    ctx.moveTo(403, 240);
+    ctx.lineTo(409, 240);
+    ctx.moveTo(400, 231);
+    ctx.lineTo(400, 237);
+    ctx.moveTo(400, 243);
+    ctx.lineTo(400, 249);
+    ctx.stroke();
+    if (focused) {
+      ctx.fillStyle = "#10251de8";
+      ctx.fillRect(300, 267, 200, 24);
+      ctx.fillStyle = "#fff4d4";
+      ctx.font = "600 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`E / CLICK  ·  ${focused.npc.toUpperCase()}`, 400, 283);
+    }
+    ctx.fillStyle = "#10251de8";
+    ctx.beginPath();
+    ctx.moveTo(565, 480);
+    ctx.lineTo(635, 480);
+    ctx.lineTo(620, 395);
+    ctx.lineTo(590, 395);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#526c56";
+    ctx.fillRect(590, 392, 30, 45);
+    ctx.fillStyle = "#d8bc76";
+    ctx.fillRect(594, 386, 22, 16);
+    ctx.fillStyle = "#b8cdb5";
+    ctx.fillRect(600, 375, 10, 15);
+    if (performance.now() < pulseUntil) {
+      ctx.strokeStyle = "#b8f5d1";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(603, 383);
+      ctx.lineTo(400, 240);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(400, 240, 24, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function fireRestorationPulse() {
+    pulseUntil = performance.now() + 180;
+    if (focusedStation()) interact();
+    else setDialogue(lines("Restoration sprayer", "Aim at a glowing community beacon to connect. Your tools support people and ecosystems; they are never weapons."));
   }
 
   function projectWorldPoint(x, y) {
@@ -1460,7 +1818,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#f0f3e8";
     ctx.fillText(`LEVEL ${level.id}  ·  ${level.place.toUpperCase()}  ·  ${level.title.toUpperCase()}`, 400, 20);
-    if (isometricView) {
+    if (viewMode === "isometric") {
       const labels = level.id === 1
         ? [["BARANGAY", 400, 100], ["STORM SHELTER", 624, 176], ["FISHING VILLAGE", 160, 320]]
         : level.id === 15
@@ -1475,6 +1833,10 @@
         ctx.fillStyle = "#f4edd4";
         ctx.fillText(label, point.x, point.y - 8);
       }
+      ctx.restore();
+      return;
+    }
+    if (viewMode === "fps") {
       ctx.restore();
       return;
     }

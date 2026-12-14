@@ -10,13 +10,14 @@ Open `index.html` directly in a modern browser, including on a Chromebook. The g
 
 - The start menu opens the story cutscene, which explains the premise and objective. Continue through it to reach the world map.
 - The game uses one full-screen view, with Mission, World, and Objectives tabs to keep the HUD compact inside the playfield.
-- Levels now use a lightweight isometric 3D-style view, with a raised map edge and angled terrain; use the **3D ON/OFF** button or press **V** to switch to the classic top-down view.
+- Levels open in a native Canvas first-person 3D view with ray-cast terrain, regional obstacles, and visible community beacons. Use **WASD** to move, **←/→** to look, and press **V** or the view button to cycle through first-person, isometric, and top-down views.
 - The HUD is hidden by default for an unobstructed view; use the **HUD** button or press **H** to show or hide objectives, stats, dialogue, and controls. The player stays below the level title.
 - The world map shows all 15 regions at approximate geographic locations. Click a numbered pin to enter its level, or choose a region in the side panel. Every registry region has its own tasks, environment, and hazard sequence.
 - Every level starts with a 30-second timer; emissions choices can still shorten later countdowns.
 - Press **Escape** or click **Pause** during a level to pause the timer. The pause menu can resume, open the world map, or return to the start menu.
 - Use **World map** in the header to inspect the map while keeping the current level paused; choose **Back** to return.
-- Move with **WASD** or the arrow keys.
+- In first-person view, click a visible community beacon or press **E** while aiming at it to connect with local residents. The restoration sprayer is a nonviolent interaction tool.
+- In isometric and top-down views, move with **WASD** or the arrow keys and walk near a marked location to interact.
 - Avoid the clearly marked, collision-blocking obstacles in each region; their types match local hazards and terrain.
 - Movement slides around obstacle edges, and weather knockback cannot push the player through an obstacle.
 - If time runs out, the campaign moves forward with that region recorded as a failure; the region cannot be retried during the run.
