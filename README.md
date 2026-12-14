@@ -10,6 +10,7 @@ Open `index.html` directly in a modern browser, including on a Chromebook. The g
 
 - The start menu opens the story cutscene, which explains the premise and objective. Continue through it to reach the world map.
 - The game uses one full-screen view, with Mission, World, and Objectives tabs to keep the HUD compact inside the playfield.
+- Levels now use a lightweight isometric 3D-style view, with a raised map edge and angled terrain; use the **3D ON/OFF** button or press **V** to switch to the classic top-down view.
 - The HUD is hidden by default for an unobstructed view; use the **HUD** button or press **H** to show or hide objectives, stats, dialogue, and controls. The player stays below the level title.
 - The world map shows all 15 regions at approximate geographic locations. Click a numbered pin to enter its level, or choose a region in the side panel. Every registry region has its own tasks, environment, and hazard sequence.
 - Every level starts with a 30-second timer; emissions choices can still shorten later countdowns.

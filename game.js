@@ -11,6 +11,7 @@
   const overlay = document.getElementById("overlay");
   const shell = document.querySelector(".shell");
   const hudToggle = document.getElementById("hud-toggle");
+  const viewToggle = document.getElementById("view-toggle");
   const layout = document.querySelector(".layout");
   const sidebar = document.querySelector(".sidebar");
   const mapInfo = document.getElementById("world-map-info");
@@ -65,6 +66,7 @@
   let secondsLeft = 90;
   let elapsed = 0;
   let mode = "menu";
+  let isometricView = true;
   let mapReturnMode = "menu";
   let selectedMapLevel = 1;
   let currentStation = null;
@@ -563,6 +565,10 @@
       return;
     }
     if (mode !== "playing") return;
+    if (key === "v") {
+      setIsometricView(!isometricView);
+      return;
+    }
     if (key === "h") {
       setHudVisible(shell.classList.contains("hud-collapsed"));
       return;
@@ -614,6 +620,15 @@
     hudToggle.setAttribute("aria-expanded", String(visible));
     hudToggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} game interface`);
   }
+
+  function setIsometricView(enabled) {
+    isometricView = enabled;
+    viewToggle.textContent = `3D ${enabled ? "ON" : "OFF"}`;
+    viewToggle.setAttribute("aria-pressed", String(enabled));
+    viewToggle.setAttribute("aria-label", `Turn isometric 3D view ${enabled ? "off" : "on"}`);
+  }
+
+  viewToggle.addEventListener("click", () => setIsometricView(!isometricView));
 
   window.addEventListener("keydown", (event) => {
     keyDown(event);
@@ -1019,7 +1034,15 @@
     if (!level) return;
     const progress = 1 - Math.max(0, secondsLeft) / level.timer;
     const palette = paletteFor(level, progress);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#091513";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    if (isometricView) {
+      ctx.setTransform(.6, .3, -.6, .3, 300, 20);
+      drawIsometricPlatform();
+    }
     for (let y = 0; y < 15; y += 1) {
       for (let x = 0; x < 25; x += 1) {
         drawTile(x, y, palette);
@@ -1028,10 +1051,152 @@
     if (level.id === 15) drawClimateEffects(progress);
     if (level.id === 1) drawStorm(progress);
     drawRegionalHazards(progress);
-    drawObstacles();
+    if (!isometricView) {
+      drawObstacles();
+      for (const station of stations) drawStation(station);
+      drawPlayer();
+    }
+    ctx.restore();
+    if (isometricView) drawIsometricEntities();
     drawWorldLabels();
-    for (const station of stations) drawStation(station);
-    drawPlayer();
+  }
+
+  function projectWorldPoint(x, y) {
+    return {
+      x: 300 + x * .6 - y * .6,
+      y: 20 + x * .3 + y * .3
+    };
+  }
+
+  function drawIsometricEntities() {
+    const entities = [
+      ...level.obstacles.map((obstacle) => ({
+        type: "obstacle",
+        obstacle,
+        x: obstacle.x * tile + tile / 2,
+        y: obstacle.y * tile + tile / 2
+      })),
+      ...stations.map((station) => ({
+        type: "station",
+        station,
+        x: station.x * tile + tile / 2,
+        y: station.y * tile + tile / 2
+      })),
+      { type: "player", x: player.x, y: player.y }
+    ];
+    entities.sort((a, b) => a.y - b.y);
+    for (const entity of entities) {
+      if (entity.type === "obstacle") drawIsometricObstacle(entity.obstacle, entity.x, entity.y);
+      else if (entity.type === "station") drawIsometricStation(entity.station, entity.x, entity.y);
+      else drawIsometricPlayer(entity.x, entity.y);
+    }
+  }
+
+  function drawIsometricObstacle(obstacle, worldX, worldY) {
+    const point = projectWorldPoint(worldX, worldY);
+    const [fill, highlight, label] = obstacleLooks[obstacle.type];
+    ctx.save();
+    ctx.fillStyle = "#10191299";
+    ctx.beginPath();
+    ctx.ellipse(point.x, point.y + 3, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(point.x - 10, point.y);
+    ctx.lineTo(point.x - 8, point.y - 13);
+    ctx.lineTo(point.x - 2, point.y - 20);
+    ctx.lineTo(point.x + 8, point.y - 16);
+    ctx.lineTo(point.x + 11, point.y - 5);
+    ctx.lineTo(point.x + 7, point.y + 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = highlight;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#f4ead4";
+    ctx.font = "bold 6px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText(label, point.x, point.y + 5);
+    ctx.restore();
+  }
+
+  function drawIsometricStation(station, worldX, worldY) {
+    const point = projectWorldPoint(worldX, worldY);
+    ctx.save();
+    ctx.fillStyle = "#10191288";
+    ctx.beginPath();
+    ctx.ellipse(point.x, point.y + 4, 17, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = station.done ? "#b5f0a8" : "#f4d276";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(point.x, point.y - 2);
+    ctx.lineTo(point.x, point.y - 19);
+    ctx.stroke();
+    ctx.fillStyle = station.done ? "#b5f0a8" : "#f4d276";
+    ctx.beginPath();
+    ctx.arc(point.x, point.y - 20, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = station.done ? "#275b3b" : "#493b1e";
+    ctx.font = "bold 8px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(station.done ? "✓" : station.label, point.x, point.y - 20);
+    ctx.restore();
+  }
+
+  function drawIsometricPlayer(worldX, worldY) {
+    const point = projectWorldPoint(worldX, worldY);
+    const x = Math.round(point.x);
+    const y = Math.round(point.y);
+    ctx.save();
+    ctx.fillStyle = "#10191299";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 3, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#e5e3c9";
+    ctx.fillRect(x - 6, y - 1, 4, 7);
+    ctx.fillRect(x + 2, y - 1, 4, 7);
+    ctx.fillStyle = "#3d6882";
+    ctx.fillRect(x - 8, y - 13, 16, 13);
+    ctx.fillStyle = "#e6b987";
+    ctx.fillRect(x - 6, y - 24, 12, 11);
+    ctx.fillStyle = "#252321";
+    ctx.fillRect(x - 3, y - 20, 2, 2);
+    ctx.fillRect(x + 2, y - 20, 2, 2);
+    ctx.restore();
+  }
+
+  function drawIsometricPlatform() {
+    ctx.fillStyle = "#26352f";
+    ctx.beginPath();
+    ctx.moveTo(800, 0);
+    ctx.lineTo(800, 480);
+    ctx.lineTo(824, 480);
+    ctx.lineTo(824, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#35463b";
+    ctx.beginPath();
+    ctx.moveTo(0, 480);
+    ctx.lineTo(800, 480);
+    ctx.lineTo(800, 504);
+    ctx.lineTo(0, 504);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#98ad8a";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(800, 0);
+    ctx.lineTo(800, 480);
+    ctx.lineTo(0, 480);
+    ctx.closePath();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#b5c89b";
+    ctx.stroke();
   }
 
   const landmasses = [
@@ -1295,6 +1460,24 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#f0f3e8";
     ctx.fillText(`LEVEL ${level.id}  ·  ${level.place.toUpperCase()}  ·  ${level.title.toUpperCase()}`, 400, 20);
+    if (isometricView) {
+      const labels = level.id === 1
+        ? [["BARANGAY", 400, 100], ["STORM SHELTER", 624, 176], ["FISHING VILLAGE", 160, 320]]
+        : level.id === 15
+          ? [["WESTERN FORESTS", 128, 240], ["COLORADO", 400, 180], ["MIAMI COAST", 672, 240]]
+          : [[level.crisis.toUpperCase(), 400, 240]];
+      for (const [label, worldX, worldY] of labels) {
+        const point = projectWorldPoint(worldX, worldY);
+        ctx.font = "600 10px ui-monospace, monospace";
+        const width = ctx.measureText(label).width + 10;
+        ctx.fillStyle = "#10251dc9";
+        ctx.fillRect(point.x - width / 2, point.y - 20, width, 16);
+        ctx.fillStyle = "#f4edd4";
+        ctx.fillText(label, point.x, point.y - 8);
+      }
+      ctx.restore();
+      return;
+    }
     if (level.id === 1) {
       ctx.fillStyle = "#f3e7c9";
       ctx.fillText("BARANGAY", 400, 60);

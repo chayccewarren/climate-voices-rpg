@@ -220,10 +220,11 @@ footer { display: none; }
 
 @media (max-width: 760px) {
   .masthead { top: 8px; left: 10px; right: 10px; align-items: flex-start; }
-  .masthead .eyebrow { max-width: 48vw; font-size: .48rem; }
+  .masthead .eyebrow { display: none; }
   .masthead h1 { font-size: 1rem; }
-  .header-actions .quiet-button { min-height: 32px; padding: 0 8px; font-size: .63rem; }
-  .header-actions #hud-toggle { min-width: 34px; padding: 0 5px; }
+  .header-actions { flex-wrap: nowrap; gap: 3px; }
+  .header-actions .quiet-button { min-height: 30px; padding: 0 5px; font-size: .56rem; }
+  .header-actions #hud-toggle { min-width: 30px; padding: 0 4px; }
   .sidebar {
     top: 62px; left: 8px; right: 8px; display: block; width: auto;
     max-height: min(230px, calc(100dvh - 220px)); overflow-x: hidden; overflow-y: auto;
