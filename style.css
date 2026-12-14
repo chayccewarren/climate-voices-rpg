@@ -143,6 +143,7 @@ body { height: 100vh; }
 .masthead .eyebrow { font-size: .58rem; text-shadow: 0 2px 8px #000b; }
 .header-actions { gap: 6px; }
 .header-actions .quiet-button { min-height: 36px; background: #10251dde; }
+.header-actions #hud-toggle { min-width: 42px; padding: 0 9px; color: var(--green); }
 .layout { position: absolute; z-index: 1; inset: 0; display: block; }
 .game-column, .canvas-wrap { position: absolute; inset: 0; width: 100%; height: 100%; }
 .canvas-wrap { overflow: hidden; border: 0; border-radius: 0; background: #091513; box-shadow: none; }
@@ -165,6 +166,10 @@ canvas {
 .sidebar-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .sidebar-panel[hidden] { display: none; }
 .sidebar.map-mode .sidebar-tabs, .sidebar.map-mode .sidebar-panels { display: none; }
+.shell.hud-collapsed .sidebar,
+.shell.hud-collapsed .controls-hint,
+.shell.hud-collapsed .dialogue,
+.shell.hud-collapsed .command-menu { display: none; }
 .card { padding: 11px 12px; border-color: #638171a8; background: #0e1c19e8; box-shadow: 0 5px 20px #0005; backdrop-filter: blur(7px); }
 .card h2 { margin-bottom: 8px; font-size: .88rem; }
 .card label { margin: 5px 0 4px; font-size: .7rem; }
@@ -218,6 +223,7 @@ footer { display: none; }
   .masthead .eyebrow { max-width: 48vw; font-size: .48rem; }
   .masthead h1 { font-size: 1rem; }
   .header-actions .quiet-button { min-height: 32px; padding: 0 8px; font-size: .63rem; }
+  .header-actions #hud-toggle { min-width: 34px; padding: 0 5px; }
   .sidebar {
     top: 62px; left: 8px; right: 8px; display: block; width: auto;
     max-height: min(230px, calc(100dvh - 220px)); overflow-x: hidden; overflow-y: auto;

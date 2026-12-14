@@ -9,6 +9,8 @@
   const priorWinsSelect = document.getElementById("prior-wins");
   const finaleSetup = document.getElementById("finale-setup");
   const overlay = document.getElementById("overlay");
+  const shell = document.querySelector(".shell");
+  const hudToggle = document.getElementById("hud-toggle");
   const layout = document.querySelector(".layout");
   const sidebar = document.querySelector(".sidebar");
   const mapInfo = document.getElementById("world-map-info");
@@ -414,6 +416,7 @@
   }
 
   function enterWorldMap(returnMode) {
+    setHudVisible(true);
     mapReturnMode = returnMode;
     mode = "map";
     overlay.classList.add("hidden");
@@ -560,6 +563,10 @@
       return;
     }
     if (mode !== "playing") return;
+    if (key === "h") {
+      setHudVisible(shell.classList.contains("hud-collapsed"));
+      return;
+    }
     if (key === "e") interact();
     if (key === "enter" || key === " ") advanceDialogue();
     if (key === "1") useCommand("ACT");
@@ -596,6 +603,17 @@
       activateSidebarTab(sidebarTabs[nextIndex], true);
     }
   });
+
+  hudToggle.addEventListener("click", () => {
+    const visible = shell.classList.contains("hud-collapsed");
+    setHudVisible(visible);
+  });
+
+  function setHudVisible(visible) {
+    shell.classList.toggle("hud-collapsed", !visible);
+    hudToggle.setAttribute("aria-expanded", String(visible));
+    hudToggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} game interface`);
+  }
 
   window.addEventListener("keydown", (event) => {
     keyDown(event);
@@ -682,7 +700,7 @@
     return {
       left: 12 + margin,
       right: canvas.width - 12 - margin,
-      top: 12 + margin,
+      top: 76 + margin,
       bottom: canvas.height - 12 - margin
     };
   }

@@ -7,13 +7,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="shell">
+  <main class="shell hud-collapsed">
     <header class="masthead">
       <div>
         <p class="eyebrow">A climate story about the choices we make together</p>
         <h1>Hear Our Voices</h1>
       </div>
       <div class="header-actions">
+        <button id="hud-toggle" class="quiet-button" type="button" aria-label="Show game interface" aria-expanded="false" title="Show or hide the game interface">HUD</button>
         <button id="world-map-button" class="quiet-button" type="button">World map</button>
         <button id="pause-button" class="quiet-button" type="button">Pause</button>
         <button id="restart" class="quiet-button" type="button">New run</button>
@@ -36,6 +37,7 @@
           <span><kbd>E</kbd> interact</span>
           <span><kbd>Enter</kbd> advance dialogue</span>
           <span><kbd>1–4</kbd> choose action</span>
+          <span><kbd>H</kbd> toggle UI</span>
         </div>
         <section class="dialogue" aria-live="polite">
           <div class="dialogue-heading">
