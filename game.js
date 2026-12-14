@@ -1311,21 +1311,7 @@
       if (entity.type === "station") {
         const station = entity.station;
         ctx.save();
-        ctx.globalAlpha = station.done ? .48 : 1;
-        ctx.fillStyle = station.done ? "#8de3a2" : "#f4d276";
-        ctx.beginPath();
-        ctx.ellipse(screenX, groundY - size * .1, size * .28, size * .12, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = station.done ? "#327554" : "#f2cb68";
-        ctx.fillRect(screenX - size * .035, groundY - size * .72, Math.max(2, size * .07), size * .62);
-        ctx.beginPath();
-        ctx.arc(screenX, groundY - size * .75, Math.max(3, size * .14), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#273021";
-        ctx.font = `bold ${Math.max(7, Math.min(14, size * .16))}px ui-monospace, monospace`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(station.done ? "✓" : station.label, screenX, groundY - size * .75);
+        drawMissionLandmark(screenX, groundY, size, station);
         if (size > 14 && !station.done) {
           ctx.font = `600 ${Math.max(7, Math.min(11, size * .11))}px ui-monospace, monospace`;
           const label = station.npc.toUpperCase();
@@ -1360,6 +1346,206 @@
         ctx.fillText(label, screenX, groundY - size * .27);
       }
     }
+  }
+
+  function drawMissionLandmark(x, groundY, size, station) {
+    const effect = station.effect;
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(size, size);
+    ctx.globalAlpha = station.done ? .68 : 1;
+    ctx.fillStyle = "#10191299";
+    ctx.beginPath();
+    ctx.ellipse(0, -.015, .42, .075, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (effect === "shelter" || effect === "powerlines") {
+      ctx.fillStyle = "#795b40";
+      ctx.fillRect(-.29, -.4, .58, .34);
+      ctx.fillStyle = "#d8c49a";
+      ctx.fillRect(-.26, -.37, .52, .3);
+      ctx.fillStyle = "#326c65";
+      ctx.beginPath();
+      ctx.moveTo(-.38, -.39);
+      ctx.lineTo(0, -.72);
+      ctx.lineTo(.38, -.39);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#b74d3e";
+      ctx.fillRect(-.035, -.65, .07, .15);
+      ctx.fillRect(-.075, -.61, .15, .055);
+      ctx.fillStyle = "#513a2b";
+      ctx.fillRect(-.07, -.2, .14, .2);
+      ctx.fillStyle = "#a9d8de";
+      ctx.fillRect(-.235, -.31, .12, .095);
+      ctx.fillRect(.115, -.31, .12, .095);
+      ctx.fillStyle = "#ece3c4";
+      ctx.fillRect(-.255, -.08, .51, .035);
+      ctx.fillStyle = "#f4d276";
+      ctx.fillRect(-.2, -.47, .4, .075);
+      ctx.fillStyle = "#293525";
+      ctx.font = "bold .05px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SHELTER", 0, -.432);
+    } else if (["mangroves", "windbreak", "nativeTrees", "wetlands"].includes(effect)) {
+      ctx.fillStyle = "#73543a";
+      ctx.fillRect(-.035, -.35, .07, .32);
+      ctx.fillStyle = effect === "mangroves" || effect === "wetlands" ? "#47795b" : "#537b49";
+      for (const [cx, cy, radius] of [[-.17, -.35, .18], [.02, -.48, .23], [.2, -.34, .17]]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#b0c978";
+      ctx.fillRect(-.25, -.15, .5, .035);
+      if (effect === "mangroves" || effect === "wetlands") {
+        ctx.strokeStyle = "#a78355";
+        ctx.lineWidth = .018;
+        for (const rootX of [-.16, 0, .16]) {
+          ctx.beginPath();
+          ctx.moveTo(rootX, -.08);
+          ctx.lineTo(rootX - .08, .005);
+          ctx.moveTo(rootX, -.08);
+          ctx.lineTo(rootX + .08, .005);
+          ctx.stroke();
+        }
+      }
+    } else if (["aquifer", "water", "well", "purifier", "fognets", "cistern"].includes(effect)) {
+      ctx.fillStyle = "#416c74";
+      ctx.fillRect(-.24, -.42, .48, .36);
+      ctx.fillStyle = "#80bbc1";
+      ctx.fillRect(-.205, -.37, .41, .12);
+      ctx.fillStyle = "#d7d2b0";
+      ctx.fillRect(-.29, -.12, .58, .05);
+      ctx.fillRect(-.2, -.06, .08, .06);
+      ctx.fillRect(.12, -.06, .08, .06);
+      ctx.fillStyle = "#b9e2dd";
+      ctx.fillRect(-.065, -.62, .13, .2);
+      ctx.fillRect(-.14, -.55, .28, .07);
+      ctx.fillStyle = "#f2d077";
+      ctx.fillRect(-.04, -.5, .08, .045);
+    } else if (["sensors", "shade", "cleanPower"].includes(effect)) {
+      ctx.fillStyle = "#6b563d";
+      ctx.fillRect(-.035, -.33, .07, .33);
+      ctx.fillStyle = "#396574";
+      ctx.beginPath();
+      ctx.moveTo(-.34, -.45);
+      ctx.lineTo(.34, -.45);
+      ctx.lineTo(.25, -.27);
+      ctx.lineTo(-.25, -.27);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#a7d7d6";
+      ctx.lineWidth = .018;
+      ctx.beginPath();
+      ctx.moveTo(-.18, -.43);
+      ctx.lineTo(-.12, -.29);
+      ctx.moveTo(0, -.43);
+      ctx.lineTo(0, -.29);
+      ctx.moveTo(.18, -.43);
+      ctx.lineTo(.12, -.29);
+      ctx.stroke();
+      ctx.fillStyle = "#f2d077";
+      ctx.beginPath();
+      ctx.arc(0, -.58, .1, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (["rice", "seeds", "grain", "foodbank", "drip", "soil", "cooperative", "calendar"].includes(effect)) {
+      ctx.fillStyle = "#805e3b";
+      ctx.fillRect(-.3, -.27, .6, .24);
+      ctx.fillStyle = "#c9a264";
+      ctx.beginPath();
+      ctx.moveTo(-.34, -.27);
+      ctx.lineTo(0, -.47);
+      ctx.lineTo(.34, -.27);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#e8d39b";
+      ctx.fillRect(-.22, -.2, .44, .12);
+      ctx.fillStyle = "#557c47";
+      for (const cropX of [-.16, -.05, .06, .17]) {
+        ctx.fillRect(cropX, -.08, .025, .11);
+        ctx.fillRect(cropX - .04, -.1, .05, .025);
+      }
+    } else if (["rescue", "fleet"].includes(effect)) {
+      ctx.fillStyle = "#6b4931";
+      ctx.beginPath();
+      ctx.moveTo(-.38, -.16);
+      ctx.lineTo(.38, -.16);
+      ctx.lineTo(.27, -.04);
+      ctx.lineTo(-.25, -.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#e4d8b7";
+      ctx.fillRect(-.04, -.43, .08, .27);
+      ctx.fillStyle = "#f5e8c7";
+      ctx.beginPath();
+      ctx.moveTo(.05, -.4);
+      ctx.lineTo(.29, -.2);
+      ctx.lineTo(.05, -.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#457f93";
+      ctx.fillRect(-.3, -.015, .6, .035);
+    } else if (["reefs", "wetland", "barrier", "embankment"].includes(effect)) {
+      ctx.fillStyle = "#397980";
+      ctx.fillRect(-.4, -.12, .8, .14);
+      ctx.fillStyle = "#d5b68b";
+      for (const reefX of [-.27, -.09, .1, .28]) {
+        ctx.beginPath();
+        ctx.arc(reefX, -.16, .08, Math.PI, 0);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#d4e4cb";
+      ctx.fillRect(-.35, -.34, .7, .045);
+      ctx.fillRect(-.28, -.41, .05, .11);
+      ctx.fillRect(.23, -.41, .05, .11);
+    } else if (["canals", "rewet", "drainage", "canal", "checkdam", "topsoil", "route", "trail", "slope", "firebreak"].includes(effect)) {
+      ctx.fillStyle = "#907952";
+      ctx.beginPath();
+      ctx.moveTo(-.38, -.06);
+      ctx.lineTo(-.3, -.32);
+      ctx.lineTo(-.14, -.24);
+      ctx.lineTo(0, -.37);
+      ctx.lineTo(.17, -.22);
+      ctx.lineTo(.32, -.3);
+      ctx.lineTo(.4, -.06);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#c2a570";
+      ctx.fillRect(-.32, -.09, .64, .035);
+      ctx.fillStyle = "#69a3a0";
+      ctx.fillRect(-.2, -.16, .4, .06);
+      ctx.fillStyle = "#e6d5aa";
+      ctx.fillRect(-.035, -.48, .07, .3);
+      ctx.fillRect(-.1, -.4, .2, .06);
+    } else {
+      ctx.fillStyle = "#637c56";
+      ctx.fillRect(-.25, -.29, .5, .24);
+      ctx.fillStyle = "#d6c393";
+      ctx.fillRect(-.2, -.24, .4, .15);
+      ctx.fillStyle = "#456c4b";
+      ctx.fillRect(-.06, -.46, .12, .19);
+      ctx.fillStyle = "#f3d37e";
+      ctx.beginPath();
+      ctx.arc(0, -.52, .11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (station.done) {
+      ctx.fillStyle = "#b8f0a8";
+      ctx.beginPath();
+      ctx.arc(.31, -.61, .11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#24583c";
+      ctx.lineWidth = .025;
+      ctx.beginPath();
+      ctx.moveTo(.25, -.61);
+      ctx.lineTo(.29, -.57);
+      ctx.lineTo(.37, -.66);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawFirstPersonOverlay() {
