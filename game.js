@@ -19,6 +19,7 @@
   const mapLevelSelect = document.getElementById("map-level-select");
   const mapPlayButton = document.getElementById("map-play");
   const tile = 32;
+  const interactionRange = 76;
 
   const stationLocations = {
     1: [[5, 8], [19, 5]],
@@ -150,7 +151,7 @@
       let targetX = firstStation.x * tile + tile / 2;
       let targetY = firstStation.y * tile + tile / 2;
       let targetDistance = Math.hypot(targetX - player.x, targetY - player.y);
-      if (castRay(player.angle).distance + tile * .4 < targetDistance) {
+      if (targetDistance > interactionRange || castRay(player.angle).distance + 4 < targetDistance) {
         let bestSpawn = null;
         let bestScore = Infinity;
         for (let y = 160; y <= 416; y += 32) {
@@ -159,6 +160,7 @@
             const dx = targetX - x;
             const dy = targetY - y;
             const distance = Math.hypot(dx, dy);
+            if (distance > interactionRange) continue;
             const angle = Math.atan2(dy, dx);
             player.x = x;
             player.y = y;
@@ -233,7 +235,7 @@
         nearest = station;
       }
     }
-    return nearestDistance <= 76 ? nearest : null;
+    return nearestDistance <= interactionRange ? nearest : null;
   }
 
   function stationInSight() {
@@ -249,8 +251,8 @@
       const dy = station.y * tile + tile / 2 - player.y;
       const depth = dx * directionX + dy * directionY;
       const lateral = Math.abs(-dx * directionY + dy * directionX);
-      if (depth < 20 || depth > tile * 12 || lateral > Math.max(12, depth * .1)) continue;
-      if (wall.distance + tile * .4 < depth || depth >= nearestDepth) continue;
+      if (depth < 20 || depth > interactionRange || lateral > Math.max(12, depth * .1)) continue;
+      if (wall.distance + 4 < depth || depth >= nearestDepth) continue;
       nearest = station;
       nearestDepth = depth;
     }
@@ -265,7 +267,7 @@
     const station = focusedStation();
     if (!station) {
       setDialogue(lines("Mother Nature", viewMode === "fps"
-        ? "Aim at a marked community beacon and press E, or click it with the restoration sprayer."
+        ? "Walk right up to a resident or mission landmark, then aim at them and press E or click."
         : "Move close to a marked location. Press E there to hear from someone in the community."));
       return;
     }
@@ -572,7 +574,7 @@
     document.getElementById("nearby-hint").textContent = nearby
       ? `${nearby.npc} ${viewMode === "fps" ? "is in your sights" : "is nearby"}. E to talk · ${nearby.action} to ${nearby.task.toLowerCase()}.`
       : viewMode === "fps"
-        ? "Aim at a glowing community beacon. Press E or click to connect."
+        ? "Walk up close to a resident or mission landmark to interact."
         : "Move near a marked place and press E. TALK reveals what the community needs.";
     renderDialogue();
   }
@@ -1312,7 +1314,8 @@
         const station = entity.station;
         ctx.save();
         drawMissionLandmark(screenX, groundY, size, station);
-        if (size > 14 && !station.done) {
+        if (size > 32) drawResident(screenX - size * .39, groundY, size, station.done);
+        if (size > 48 && !station.done) {
           ctx.font = `600 ${Math.max(7, Math.min(11, size * .11))}px ui-monospace, monospace`;
           const label = station.npc.toUpperCase();
           const width = Math.min(160, ctx.measureText(label).width + 12);
@@ -1360,10 +1363,22 @@
     ctx.fill();
 
     if (effect === "shelter" || effect === "powerlines") {
+      ctx.fillStyle = "#47372b";
+      ctx.beginPath();
+      ctx.moveTo(.19, -.39);
+      ctx.lineTo(.29, -.44);
+      ctx.lineTo(.29, -.08);
+      ctx.lineTo(.19, -.06);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = "#795b40";
       ctx.fillRect(-.29, -.4, .58, .34);
       ctx.fillStyle = "#d8c49a";
       ctx.fillRect(-.26, -.37, .52, .3);
+      ctx.fillStyle = "#bea77e";
+      ctx.fillRect(-.26, -.37, .045, .3);
+      ctx.fillStyle = "#a88e68";
+      ctx.fillRect(-.29, -.08, .58, .025);
       ctx.fillStyle = "#326c65";
       ctx.beginPath();
       ctx.moveTo(-.38, -.39);
@@ -1371,23 +1386,63 @@
       ctx.lineTo(.38, -.39);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#b74d3e";
-      ctx.fillRect(-.035, -.65, .07, .15);
-      ctx.fillRect(-.075, -.61, .15, .055);
+      ctx.fillStyle = "#244f4c";
+      ctx.beginPath();
+      ctx.moveTo(-.29, -.52);
+      ctx.lineTo(0, -.75);
+      ctx.lineTo(.29, -.52);
+      ctx.lineTo(.38, -.39);
+      ctx.lineTo(0, -.68);
+      ctx.lineTo(-.38, -.39);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#86aaa0";
+      ctx.lineWidth = .018;
+      ctx.beginPath();
+      ctx.moveTo(-.25, -.45);
+      ctx.lineTo(0, -.67);
+      ctx.moveTo(-.12, -.54);
+      ctx.lineTo(-.12, -.44);
+      ctx.moveTo(.08, -.57);
+      ctx.lineTo(.08, -.45);
+      ctx.stroke();
       ctx.fillStyle = "#513a2b";
-      ctx.fillRect(-.07, -.2, .14, .2);
+      ctx.fillRect(-.075, -.205, .15, .205);
+      ctx.strokeStyle = "#d4bd94";
+      ctx.lineWidth = .015;
+      ctx.strokeRect(-.075, -.205, .15, .205);
+      ctx.fillStyle = "#edcf87";
+      ctx.beginPath();
+      ctx.arc(.045, -.105, .012, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e7d8b7";
+      ctx.fillRect(-.1, -.02, .2, .035);
       ctx.fillStyle = "#a9d8de";
-      ctx.fillRect(-.235, -.31, .12, .095);
-      ctx.fillRect(.115, -.31, .12, .095);
+      ctx.fillRect(-.235, -.315, .12, .1);
+      ctx.fillRect(.105, -.315, .12, .1);
+      ctx.strokeStyle = "#765f47";
+      ctx.lineWidth = .018;
+      ctx.strokeRect(-.235, -.315, .12, .1);
+      ctx.strokeRect(.105, -.315, .12, .1);
+      ctx.fillStyle = "#e8d8b5";
+      ctx.fillRect(-.18, -.315, .018, .1);
+      ctx.fillRect(-.235, -.27, .12, .016);
+      ctx.fillRect(.16, -.315, .018, .1);
+      ctx.fillRect(.105, -.27, .12, .016);
+      ctx.fillStyle = "#436b50";
+      ctx.fillRect(.205, -.365, .07, .075);
+      ctx.fillStyle = "#eef0d3";
+      ctx.fillRect(.234, -.35, .012, .045);
+      ctx.fillRect(.218, -.334, .045, .012);
       ctx.fillStyle = "#ece3c4";
-      ctx.fillRect(-.255, -.08, .51, .035);
+      ctx.fillRect(-.255, -.075, .51, .035);
       ctx.fillStyle = "#f4d276";
-      ctx.fillRect(-.2, -.47, .4, .075);
+      ctx.fillRect(-.2, -.455, .4, .058);
       ctx.fillStyle = "#293525";
-      ctx.font = "bold .05px ui-monospace, monospace";
+      ctx.font = "bold .04px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("SHELTER", 0, -.432);
+      ctx.fillText("SHELTER", 0, -.426);
     } else if (["mangroves", "windbreak", "nativeTrees", "wetlands"].includes(effect)) {
       ctx.fillStyle = "#73543a";
       ctx.fillRect(-.035, -.35, .07, .32);
@@ -1500,7 +1555,28 @@
       ctx.fillRect(-.35, -.34, .7, .045);
       ctx.fillRect(-.28, -.41, .05, .11);
       ctx.fillRect(.23, -.41, .05, .11);
-    } else if (["canals", "rewet", "drainage", "canal", "checkdam", "topsoil", "route", "trail", "slope", "firebreak"].includes(effect)) {
+    } else if (effect === "firebreak") {
+      ctx.fillStyle = "#293b31";
+      ctx.fillRect(-.38, -.18, .76, .15);
+      ctx.fillStyle = "#685643";
+      ctx.fillRect(-.29, -.17, .58, .12);
+      ctx.fillStyle = "#35342b";
+      ctx.fillRect(-.24, -.2, .48, .045);
+      ctx.fillStyle = "#74604a";
+      ctx.fillRect(-.34, -.08, .12, .09);
+      ctx.fillRect(.2, -.09, .12, .1);
+      ctx.fillStyle = "#537b49";
+      for (const treeX of [-.35, -.27, .29, .37]) {
+        ctx.beginPath();
+        ctx.moveTo(treeX - .045, -.2);
+        ctx.lineTo(treeX, -.38);
+        ctx.lineTo(treeX + .045, -.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "#d6b16d";
+      ctx.fillRect(-.015, -.16, .03, .04);
+    } else if (["canals", "rewet", "drainage", "canal", "checkdam", "topsoil", "route", "trail", "slope"].includes(effect)) {
       ctx.fillStyle = "#907952";
       ctx.beginPath();
       ctx.moveTo(-.38, -.06);
@@ -1516,9 +1592,19 @@
       ctx.fillRect(-.32, -.09, .64, .035);
       ctx.fillStyle = "#69a3a0";
       ctx.fillRect(-.2, -.16, .4, .06);
-      ctx.fillStyle = "#e6d5aa";
-      ctx.fillRect(-.035, -.48, .07, .3);
-      ctx.fillRect(-.1, -.4, .2, .06);
+      if (effect === "checkdam" || effect === "drainage" || effect === "canal") {
+        ctx.fillStyle = "#a99a78";
+        for (const [stoneX, stoneY] of [[-.25, -.19], [-.16, -.22], [-.06, -.18], [.05, -.22], [.16, -.19], [.25, -.22]]) {
+          ctx.fillRect(stoneX, stoneY, .1, .055);
+        }
+      } else {
+        ctx.fillStyle = "#785c3f";
+        ctx.fillRect(.2, -.39, .035, .3);
+        ctx.fillStyle = "#e5d5ad";
+        ctx.fillRect(.04, -.4, .32, .13);
+        ctx.fillStyle = "#53684a";
+        ctx.fillRect(.065, -.375, .27, .08);
+      }
     } else {
       ctx.fillStyle = "#637c56";
       ctx.fillRect(-.25, -.29, .5, .24);
@@ -1545,6 +1631,41 @@
       ctx.lineTo(.37, -.66);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  function drawResident(x, groundY, size, helped) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(size, size);
+    ctx.fillStyle = "#10191299";
+    ctx.beginPath();
+    ctx.ellipse(0, -.012, .12, .027, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#283b34";
+    ctx.fillRect(-.045, -.16, .035, .14);
+    ctx.fillRect(.012, -.16, .035, .14);
+    ctx.fillStyle = "#59483d";
+    ctx.fillRect(-.06, -.025, .06, .025);
+    ctx.fillRect(.005, -.025, .06, .025);
+    ctx.fillStyle = helped ? "#6d9d70" : "#557b76";
+    ctx.fillRect(-.085, -.34, .17, .18);
+    ctx.fillStyle = "#e0b48d";
+    ctx.fillRect(-.035, -.38, .07, .055);
+    ctx.beginPath();
+    ctx.arc(0, -.425, .073, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#493c34";
+    ctx.beginPath();
+    ctx.arc(0, -.45, .076, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-.076, -.45, .025, .045);
+    ctx.fillStyle = "#e8c19a";
+    ctx.fillRect(-.05, -.34, .035, .105);
+    ctx.fillRect(.015, -.34, .035, .105);
+    ctx.fillStyle = "#edd27d";
+    ctx.fillRect(-.058, -.245, .116, .025);
     ctx.restore();
   }
 
