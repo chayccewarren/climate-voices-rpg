@@ -56,9 +56,17 @@
     });
   }
 
+  function blockedByMissionLandmark(x, y) {
+    return stations.some((station) => {
+      const centerX = station.x * tile + tile / 2;
+      const centerY = station.y * tile + tile / 2;
+      return Math.hypot(x - centerX, y - centerY) < 17;
+    });
+  }
+
   function movePlayerBy(dx, dy) {
-    if (!blockedByObstacle(player.x + dx, player.y)) player.x += dx;
-    if (!blockedByObstacle(player.x, player.y + dy)) player.y += dy;
+    if (!blockedByObstacle(player.x + dx, player.y) && !blockedByMissionLandmark(player.x + dx, player.y)) player.x += dx;
+    if (!blockedByObstacle(player.x, player.y + dy) && !blockedByMissionLandmark(player.x, player.y + dy)) player.y += dy;
   }
 
   let level;
@@ -156,7 +164,7 @@
         let bestScore = Infinity;
         for (let y = 160; y <= 416; y += 32) {
           for (let x = 160; x <= 640; x += 32) {
-            if (blockedByObstacle(x, y)) continue;
+            if (blockedByObstacle(x, y) || blockedByMissionLandmark(x, y)) continue;
             const dx = targetX - x;
             const dy = targetY - y;
             const distance = Math.hypot(dx, dy);
@@ -1211,6 +1219,7 @@
     const columns = 400;
     const columnWidth = canvas.width / columns;
     const depthBuffer = new Float32Array(columns);
+    const obstacleBuffer = new Array(columns);
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, "#20394b");
     sky.addColorStop(1, "#b2b18a");
@@ -1252,23 +1261,22 @@
       const hit = castRay(angle);
       const correctedDistance = Math.max(1, hit.distance * Math.cos(angle - player.angle));
       depthBuffer[column] = correctedDistance;
+      obstacleBuffer[column] = hit.obstacle;
+      if (hit.obstacle) continue;
       const wallHeight = Math.min(canvas.height * 1.5, tile * projection / correctedDistance);
       const top = horizon - wallHeight / 2;
-      let base = hit.obstacle ? obstacleLooks[hit.obstacle.type][0] : palette.accent || "#718260";
+      let base = palette.accent || "#718260";
       if (hit.distance > 720) base = "#3e5043";
       const brightness = Math.max(.25, 1 - correctedDistance / 850) * (hit.side ? .72 : 1);
       ctx.fillStyle = shadeColor(base, brightness);
       ctx.fillRect(column * columnWidth, top, columnWidth + 1, wallHeight);
-      if (hit.obstacle) {
-        ctx.fillStyle = shadeColor(obstacleLooks[hit.obstacle.type][1], Math.max(.3, brightness));
-        if (column % 7 === 0) ctx.fillRect(column * columnWidth, top + wallHeight * .42, columnWidth + 1, Math.max(2, wallHeight * .035));
-      } else if (column % 16 === 0) {
+      if (column % 16 === 0) {
         ctx.fillStyle = `rgba(230, 226, 190, ${.06 * brightness})`;
         ctx.fillRect(column * columnWidth, top, columnWidth + 1, wallHeight);
       }
     }
 
-    drawFirstPersonEntities(depthBuffer, projection, horizon, columns);
+    drawFirstPersonEntities(depthBuffer, obstacleBuffer, projection, horizon, columns);
     if (level.id === 1 || level.hazardType === "wind" || level.hazardType === "sandstorm") {
       ctx.fillStyle = `rgba(204, 218, 198, ${.04 + Math.sin(elapsed * 4) * .025})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1280,7 +1288,7 @@
     drawFirstPersonOverlay();
   }
 
-  function drawFirstPersonEntities(depthBuffer, projection, horizon, columns) {
+  function drawFirstPersonEntities(depthBuffer, obstacleBuffer, projection, horizon, columns) {
     const entities = [
       ...level.obstacles.map((obstacle) => ({
         type: "obstacle", obstacle,
@@ -1303,18 +1311,23 @@
       const dx = entity.x - player.x;
       const dy = entity.y - player.y;
       const depth = dx * Math.cos(player.angle) + dy * Math.sin(player.angle);
-      if (depth < 18 || depth > tile * 12) continue;
+      if (depth < 18 || depth > Math.hypot(canvas.width, canvas.height)) continue;
       const lateral = -dx * Math.sin(player.angle) + dy * Math.cos(player.angle);
       const screenX = canvas.width / 2 + lateral * projection / depth;
       const size = Math.min(190, tile * projection / depth);
       const column = Math.max(0, Math.min(columns - 1, Math.floor(screenX / canvas.width * columns)));
-      if (depthBuffer[column] + tile * .35 < depth) continue;
+      const blockingObstacle = obstacleBuffer[column];
+      if (entity.type === "obstacle") {
+        if (blockingObstacle !== entity.obstacle && depthBuffer[column] + tile * .35 < depth) continue;
+      } else if (depthBuffer[column] + tile * .35 < depth) continue;
       const groundY = horizon + projection * 30 / depth;
       if (entity.type === "station") {
         const station = entity.station;
         ctx.save();
         drawMissionLandmark(screenX, groundY, size, station);
-        if (size > 32) drawResident(screenX - size * .39, groundY, size, station.done);
+        const speaker = dialogue.current();
+        const talking = speaker && speaker.speaker === station.npc;
+        if (size > 32) drawResident(screenX - size * .39, groundY, size, station.done, talking);
         if (size > 48 && !station.done) {
           ctx.font = `600 ${Math.max(7, Math.min(11, size * .11))}px ui-monospace, monospace`;
           const label = station.npc.toUpperCase();
@@ -1336,17 +1349,8 @@
         ctx.ellipse(screenX, groundY - size * .19, size * .1, size * .2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-      } else if (size > 28) {
-        const [fill, highlight, label] = obstacleLooks[entity.obstacle.type];
-        ctx.fillStyle = fill;
-        ctx.fillRect(screenX - size * .28, groundY - size * .48, size * .56, size * .45);
-        ctx.strokeStyle = highlight;
-        ctx.lineWidth = Math.max(1, size * .025);
-        ctx.strokeRect(screenX - size * .28, groundY - size * .48, size * .56, size * .45);
-        ctx.fillStyle = "#f4edd4";
-        ctx.font = `bold ${Math.max(7, Math.min(12, size * .1))}px ui-monospace, monospace`;
-        ctx.textAlign = "center";
-        ctx.fillText(label, screenX, groundY - size * .27);
+      } else if (size > 8) {
+        drawFirstPersonObstacle(screenX, groundY, size, entity.obstacle);
       }
     }
   }
@@ -1634,9 +1638,11 @@
     ctx.restore();
   }
 
-  function drawResident(x, groundY, size, helped) {
+  function drawResident(x, groundY, size, helped, speaking) {
+    const now = performance.now();
+    const talkMotion = speaking ? Math.sin(now * .022) : Math.sin(now * .002);
     ctx.save();
-    ctx.translate(x, groundY);
+    ctx.translate(x, groundY + talkMotion * size * .008);
     ctx.scale(size, size);
     ctx.fillStyle = "#10191299";
     ctx.beginPath();
@@ -1644,8 +1650,8 @@
     ctx.fill();
 
     ctx.fillStyle = "#283b34";
-    ctx.fillRect(-.045, -.16, .035, .14);
-    ctx.fillRect(.012, -.16, .035, .14);
+    ctx.fillRect(-.045, -.16, .035, .14 + talkMotion * .008);
+    ctx.fillRect(.012, -.16, .035, .14 - talkMotion * .008);
     ctx.fillStyle = "#59483d";
     ctx.fillRect(-.06, -.025, .06, .025);
     ctx.fillRect(.005, -.025, .06, .025);
@@ -1661,12 +1667,209 @@
     ctx.arc(0, -.45, .076, Math.PI, Math.PI * 2);
     ctx.fill();
     ctx.fillRect(-.076, -.45, .025, .045);
+    ctx.fillStyle = "#45382f";
+    ctx.fillRect(-.038, -.445, .012, .012);
+    ctx.fillRect(.026, -.445, .012, .012);
+    ctx.fillStyle = "#804c43";
+    ctx.fillRect(-.018, -.405, .036, speaking && Math.sin(now * .03) > 0 ? .022 : .008);
+    ctx.fillStyle = helped ? "#6d9d70" : "#557b76";
+    ctx.fillRect(-.12, -.325 + talkMotion * .012, .035, .1);
+    ctx.fillRect(.085, -.325 - talkMotion * .012, .035, .1);
     ctx.fillStyle = "#e8c19a";
-    ctx.fillRect(-.05, -.34, .035, .105);
-    ctx.fillRect(.015, -.34, .035, .105);
+    ctx.fillRect(-.12, -.24 + talkMotion * .012, .035, .025);
+    ctx.fillRect(.085, -.24 - talkMotion * .012, .035, .025);
     ctx.fillStyle = "#edd27d";
     ctx.fillRect(-.058, -.245, .116, .025);
     ctx.restore();
+  }
+
+  function drawFirstPersonObstacle(x, groundY, size, obstacle) {
+    const [base, highlight, label] = obstacleLooks[obstacle.type];
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(size, size);
+    ctx.fillStyle = "#101912aa";
+    ctx.beginPath();
+    ctx.ellipse(0, -.015, .38, .08, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (["rock", "boulder", "rubble", "debris", "ice", "salt"].includes(obstacle.type)) {
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.moveTo(-.36, -.08);
+      ctx.lineTo(-.31, -.28);
+      ctx.lineTo(-.13, -.43);
+      ctx.lineTo(.1, -.47);
+      ctx.lineTo(.31, -.32);
+      ctx.lineTo(.38, -.12);
+      ctx.lineTo(.29, -.04);
+      ctx.lineTo(-.26, -.035);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = shadeColor(base, .66);
+      ctx.beginPath();
+      ctx.moveTo(-.36, -.08);
+      ctx.lineTo(-.31, -.28);
+      ctx.lineTo(-.13, -.43);
+      ctx.lineTo(-.08, -.16);
+      ctx.lineTo(-.18, -.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = shadeColor(highlight, .94);
+      ctx.beginPath();
+      ctx.moveTo(-.13, -.43);
+      ctx.lineTo(.1, -.47);
+      ctx.lineTo(.31, -.32);
+      ctx.lineTo(.08, -.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = shadeColor(highlight, .75);
+      ctx.lineWidth = .018;
+      ctx.beginPath();
+      ctx.moveTo(-.08, -.3);
+      ctx.lineTo(.02, -.18);
+      ctx.lineTo(-.03, -.09);
+      ctx.moveTo(.13, -.31);
+      ctx.lineTo(.2, -.22);
+      ctx.stroke();
+      if (obstacle.type === "ice") {
+        ctx.fillStyle = "#e6f4f3";
+        ctx.beginPath();
+        ctx.moveTo(-.18, -.34);
+        ctx.lineTo(-.1, -.43);
+        ctx.lineTo(.02, -.45);
+        ctx.lineTo(-.02, -.35);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (obstacle.type === "log") {
+      ctx.fillStyle = "#76563a";
+      ctx.beginPath();
+      ctx.ellipse(-.23, -.2, .11, .13, 0, 0, Math.PI * 2);
+      ctx.ellipse(.23, -.2, .11, .13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-.23, -.33, .46, .26);
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.ellipse(-.23, -.2, .085, .1, 0, 0, Math.PI * 2);
+      ctx.ellipse(.23, -.2, .085, .1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = highlight;
+      ctx.fillRect(-.18, -.29, .36, .035);
+      ctx.fillStyle = "#d4bd96";
+      ctx.beginPath();
+      ctx.ellipse(-.23, -.2, .035, .05, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (["scrub", "reed", "crop"].includes(obstacle.type)) {
+      const leaf = obstacle.type === "crop" ? "#a3a65b" : highlight;
+      ctx.strokeStyle = base;
+      ctx.lineWidth = .035;
+      for (const stemX of [-.23, -.12, 0, .13, .24]) {
+        ctx.beginPath();
+        ctx.moveTo(stemX, -.05);
+        ctx.lineTo(stemX + (stemX > 0 ? -.035 : .035), obstacle.type === "reed" ? -.48 : -.32);
+        ctx.stroke();
+        ctx.fillStyle = leaf;
+        ctx.beginPath();
+        ctx.ellipse(stemX - .045, -.22, .09, .04, -.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(stemX + .045, -.29, .085, .035, .4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (obstacle.type === "reed") {
+        ctx.fillStyle = "#83624a";
+        for (const seedX of [-.19, 0, .2]) ctx.fillRect(seedX, -.5, .045, .12);
+      }
+    } else if (obstacle.type === "dune") {
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.moveTo(-.38, -.06);
+      ctx.quadraticCurveTo(-.2, -.44, .02, -.31);
+      ctx.quadraticCurveTo(.19, -.19, .38, -.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = highlight;
+      ctx.lineWidth = .025;
+      ctx.beginPath();
+      ctx.quadraticCurveTo(-.1, -.34, .28, -.13);
+      ctx.stroke();
+    } else if (obstacle.type === "wire") {
+      ctx.fillStyle = base;
+      ctx.fillRect(-.3, -.48, .055, .48);
+      ctx.fillRect(.25, -.48, .055, .48);
+      ctx.strokeStyle = highlight;
+      ctx.lineWidth = .018;
+      ctx.beginPath();
+      ctx.moveTo(-.27, -.45);
+      ctx.quadraticCurveTo(0, -.34, .28, -.45);
+      ctx.moveTo(-.27, -.38);
+      ctx.quadraticCurveTo(0, -.28, .28, -.38);
+      ctx.stroke();
+      ctx.fillStyle = "#d4c29b";
+      ctx.fillRect(-.34, -.5, .14, .06);
+      ctx.fillRect(.21, -.5, .14, .06);
+    } else if (obstacle.type === "fire") {
+      ctx.fillStyle = "#9c482d";
+      ctx.fillRect(-.34, -.08, .68, .06);
+      for (const flameX of [-.22, -.05, .13, .27]) {
+        ctx.fillStyle = "#e45d2d";
+        ctx.beginPath();
+        ctx.moveTo(flameX - .08, -.08);
+        ctx.quadraticCurveTo(flameX - .12, -.3, flameX, -.45 - Math.sin(performance.now() / 120 + flameX * 20) * .04);
+        ctx.quadraticCurveTo(flameX + .12, -.26, flameX + .08, -.08);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffc45a";
+        ctx.beginPath();
+        ctx.moveTo(flameX - .035, -.08);
+        ctx.quadraticCurveTo(flameX - .06, -.23, flameX, -.32);
+        ctx.quadraticCurveTo(flameX + .06, -.2, flameX + .035, -.08);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (obstacle.type === "reef") {
+      ctx.fillStyle = "#347984";
+      ctx.fillRect(-.38, -.1, .76, .12);
+      ctx.strokeStyle = highlight;
+      ctx.lineWidth = .045;
+      for (const coralX of [-.25, -.08, .12, .28]) {
+        ctx.beginPath();
+        ctx.moveTo(coralX, -.08);
+        ctx.lineTo(coralX, -.33);
+        ctx.moveTo(coralX, -.22);
+        ctx.lineTo(coralX - .09, -.31);
+        ctx.moveTo(coralX, -.18);
+        ctx.lineTo(coralX + .08, -.27);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.moveTo(-.34, -.04);
+      ctx.lineTo(-.3, -.27);
+      ctx.lineTo(-.12, -.39);
+      ctx.lineTo(.12, -.36);
+      ctx.lineTo(.32, -.21);
+      ctx.lineTo(.37, -.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = highlight;
+      ctx.fillRect(-.22, -.15, .12, .05);
+      ctx.fillRect(.05, -.27, .16, .04);
+    }
+
+    ctx.restore();
+    if (size > 62) {
+      ctx.save();
+      ctx.fillStyle = "#10251de8";
+      ctx.fillRect(x - 34, groundY - size * .63, 68, 13);
+      ctx.fillStyle = "#f4edd4";
+      ctx.font = "bold 8px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, groundY - size * .63 + 9);
+      ctx.restore();
+    }
   }
 
   function drawFirstPersonOverlay() {
