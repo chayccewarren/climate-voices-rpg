@@ -99,7 +99,7 @@
     }
 
     timerMultiplier() {
-      return clamp(1 - (this.carbon_emissions_level - 75) * 0.01, 0.75, 1.1);
+      return clamp(1 - (this.carbon_emissions_level - 75) * 0.01, 0.75, 1);
     }
 
     disasterIntensity() {
